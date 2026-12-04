@@ -16,7 +16,7 @@ require (
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0
-	tailscale.com v1.106.1
+	tailscale.com v1.106.4
 	tailscale.com/client/tailscale/v2 v2.12.0
 )
 
