@@ -239,3 +239,156 @@ Without `--dry-run`, behavior and file bytes SHALL be unchanged.
 
 - **WHEN** an edit and its inverse run without `--dry-run`
 - **THEN** the original file bytes are restored
+
+### Requirement: Identity sanitization hides edited host, login, and route values
+
+With `--sanitize identity`, human and JSON `message` text for `host set`,
+`tag-owner add`, and `auto-approver add` or `remove` SHALL omit every
+hostname, IP address, login, and route CIDR that command edited. The same
+omission SHALL hold on the no-op path. Group, tag, ipset, and posture names
+SHALL stay visible at `identity`.
+
+#### Scenario: A host set hides the alias and address
+
+- **WHEN** `host set SecretDB 100.64.0.10` runs with `--sanitize identity`,
+  including a repeat that reports the host already set
+- **THEN** neither human nor JSON output contains `SecretDB` or
+  `100.64.0.10`, and the file path is a path placeholder
+
+#### Scenario: A tag-owner add hides the login and keeps the tag
+
+- **WHEN** `tag-owner add tag:SecretTag carol@example.com` runs with
+  `--sanitize identity`, including a repeat that reports the owner already
+  present
+- **THEN** neither human nor JSON output contains `carol@example.com`, and
+  both still contain `tag:SecretTag`
+
+#### Scenario: An auto-approver edit hides the route CIDR
+
+- **WHEN** `auto-approver add` or `remove` names `--route 10.30.0.0/16` with
+  `--sanitize identity`, including a no-op
+- **THEN** neither human nor JSON output contains `10.30.0.0/16`
+
+### Requirement: Strict sanitization hides edited operational names
+
+With `--sanitize strict`, human and JSON `message` text SHALL also omit the
+group, ipset, posture, and tag names a `group`, `ipset`, `posture`, or
+`tag-owner` mutation edited, on both the changed path and the no-op path.
+`identity` SHALL keep those names visible.
+
+#### Scenario: Group, ipset, and posture names survive identity only
+
+- **WHEN** `group add` or `remove`, `ipset add` or `remove`, and
+  `posture set` or `remove` run at `identity` and again at `strict`,
+  including the no-op path for each
+- **THEN** `identity` output still contains the edited `group:`, `ipset:`,
+  or `posture:` name, and `strict` output does not
+
+#### Scenario: A tag name is hidden at strict
+
+- **WHEN** `tag-owner add tag:SecretTag carol@example.com` runs with
+  `--sanitize strict`
+- **THEN** neither human nor JSON output contains `tag:SecretTag` or
+  `carol@example.com`
+
+### Requirement: Unsanitized mutation messages keep their wording
+
+With sanitization off, the `message` text of these mutations SHALL be
+unchanged, and the JSON envelope SHALL NOT gain a field for the registered
+identities.
+
+#### Scenario: Host set without sanitization still names the host
+
+- **WHEN** `host set SecretDB 100.64.0.10` runs without `--sanitize`
+- **THEN** the JSON `message` contains `SecretDB` and `100.64.0.10`, and
+  the envelope has no field that carries the registered identity list
+
+### Requirement: host set accepts only a literal address or prefix
+
+`host set` SHALL accept an ADDRESS only when it parses as an IP address or
+a CIDR prefix. Any other value SHALL be rejected before the file is written.
+The command SHALL exit 2, and the error SHALL name that value as not an
+address. A successful or unchanged set SHALL still record the alias and the
+address as edited values.
+
+#### Scenario: An alias is rejected
+
+- **WHEN** `host set a b` runs
+- **THEN** the command exits 2, the error names `b` as not an address, and
+  the file is unchanged
+
+#### Scenario: A tag is rejected
+
+- **WHEN** `host set gw tag:web` runs
+- **THEN** the command exits 2, the error names `tag:web` as not an address,
+  and the file is unchanged
+
+#### Scenario: An IP address is still written
+
+- **WHEN** `host set web 100.64.0.10` runs
+- **THEN** the command succeeds and `hosts` maps `web` to `100.64.0.10`
+
+#### Scenario: A CIDR prefix is still written
+
+- **WHEN** `host set web 10.1.0.0/16` runs
+- **THEN** the command succeeds and `hosts` maps `web` to `10.1.0.0/16`
+
+### Requirement: Edit default source posture references
+
+The CLI SHALL support `posture default set NAME [NAME ...]` and
+`posture default remove [NAME]`. Both SHALL normalize each argument with
+`NormalizePostureName` and leave definition lookup to lint. Edits SHALL
+preserve unrelated fields, comments and explicit rule postures.
+
+#### Scenario: Replace defaults
+
+- **WHEN** the user runs `posture default set linux posture:managed`
+- **THEN** the CLI creates or replaces `defaultSrcPosture` with
+  `["posture:linux", "posture:managed"]` and reports `ok` on change
+
+#### Scenario: Remove one reference
+
+- **WHEN** the user runs `posture default remove linux`
+- **THEN** the CLI removes all occurrences of `posture:linux` and preserves
+  the order of remaining references
+
+#### Scenario: Clear defaults
+
+- **WHEN** removal targets the last reference or the user omits NAME
+- **THEN** the CLI prunes the emptied list unless it carries a comment,
+  in which case the empty list and comment remain
+
+#### Scenario: Repeat an edit
+
+- **WHEN** the normalized list already matches or removal has no target
+- **THEN** the CLI reports `no_changes` and preserves the file byte for byte
+
+#### Scenario: Reject invalid input
+
+- **WHEN** any name is invalid or the argument count is outside the usage
+- **THEN** the CLI reports a usage error without writing the file
+
+### Requirement: Edit service auto-approvers
+
+Both auto-approver commands SHALL accept exactly one target from
+`--service svc:NAME` (including `svc:*`), `--route CIDR`, and `--exit-node`.
+Service edits SHALL use the exact key in `autoApprovers.services`.
+
+#### Scenario: Merge service approvers
+
+- **WHEN** add receives repeated approvers for `svc:*`
+- **THEN** it appends only missing selectors in argument order
+- **AND** an optional comment attaches to the wildcard member
+- **AND** repeating the edit leaves the file unchanged
+
+#### Scenario: Revoke service approvers
+
+- **WHEN** remove targets a named service
+- **THEN** it removes all occurrences of the requested selectors
+- **AND** it deletes an emptied key and prunes empty uncommented containers
+- **AND** other services, routes and exit nodes remain unchanged
+
+#### Scenario: Reject invalid targets
+
+- **WHEN** a service name is invalid or multiple targets are selected
+- **THEN** the command reports a usage error and leaves the file unchanged
