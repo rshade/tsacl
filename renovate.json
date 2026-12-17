@@ -6,5 +6,20 @@
   ],
   "postUpdateOptions": [
     "gomodTidy"
+  ],
+  "packageRules": [
+    {
+      "description": "go-version-check requires the go.mod go directive to equal the mise Go pin; the default range strategy leaves the directive alone while the new version still satisfies it",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["golang"],
+      "matchDepNames": ["go"],
+      "rangeStrategy": "bump"
+    },
+    {
+      "description": "Update the mise Go pin and the go.mod go directive in one PR",
+      "matchManagers": ["mise", "gomod"],
+      "matchDepNames": ["go"],
+      "groupName": "go"
+    }
   ]
 }

@@ -33,7 +33,9 @@ mise run apidiff      # incompatible pkg/ changes since origin/main
 
 `mise run lint` covers golangci-lint, gofmt, `go mod tidy`, the Go version pin,
 markdownlint, actionlint, commitlint, govulncheck, the dependency license
-allowlist, and both secret scanners. Run a single test with
+allowlist, and both secret scanners. The Go version pin check requires the
+`go.mod` `go` directive to equal the mise Go pin; `renovate.json` groups the two
+so Renovate bumps them in one PR. Run a single test with
 `go test -run TestName ./path/to/pkg`.
 
 ## Coding Style & Naming Conventions
