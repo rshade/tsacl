@@ -2560,6 +2560,333 @@
       ]
     },
     {
+      "description": "Manage default source postures",
+      "inputSchema": {
+        "properties": {
+          "api-key": {
+            "description": "Tailscale API access token (default: TAILSCALE_API_KEY)",
+            "type": "string"
+          },
+          "color": {
+            "default": "auto",
+            "description": "colorize human output: auto|always|never",
+            "type": "string"
+          },
+          "dry-run": {
+            "default": false,
+            "description": "emit the envelope without side effects",
+            "type": "boolean"
+          },
+          "file": {
+            "default": "acl.json",
+            "description": "policy file (typed edits preserve comments in JSON and HuJSON)",
+            "type": "string"
+          },
+          "format": {
+            "description": "output format: human|json",
+            "type": "string"
+          },
+          "help": {
+            "default": false,
+            "description": "help for default",
+            "type": "boolean"
+          },
+          "idempotency-key": {
+            "description": "opaque key used to prevent duplicate-create retries",
+            "type": "string"
+          },
+          "if-match": {
+            "description": "upload: explicit ETag overriding the policy-adjacent observed value",
+            "type": "string"
+          },
+          "indeterminate": {
+            "default": "warn",
+            "description": "test only: indeterminate assertion exit policy: fail|warn|ignore (check always exits 10)",
+            "type": "string"
+          },
+          "max-policy-bytes": {
+            "default": 16777216,
+            "description": "largest policy, merge input, or lint config to read, in bytes (1 to 1073741824)",
+            "type": "integer"
+          },
+          "oauth-client-id": {
+            "description": "OAuth client ID (default: TAILSCALE_OAUTH_CLIENT_ID)",
+            "type": "string"
+          },
+          "oauth-client-secret": {
+            "description": "OAuth client secret (default: TAILSCALE_OAUTH_CLIENT_SECRET)",
+            "type": "string"
+          },
+          "roster": {
+            "description": "test/check: PATH to a JSON login-to-role roster, asserting it is complete and authoritative",
+            "type": "string"
+          },
+          "sanitize": {
+            "default": "off",
+            "description": "output sanitization level: off|identity|strict (a non-off TAILSCALE_SANITIZE value overrides this flag)",
+            "type": "string"
+          },
+          "schema": {
+            "default": false,
+            "description": "print the machine-readable tool schema (JSON) and exit",
+            "type": "boolean"
+          },
+          "strict": {
+            "default": false,
+            "description": "test/check: reject a policy containing an unparseable rule instead of warning",
+            "type": "boolean"
+          },
+          "tailnet": {
+            "description": "tailnet name or ID (default: TAILSCALE_TAILNET)",
+            "type": "string"
+          },
+          "verbose": {
+            "default": false,
+            "description": "log operational detail to stderr",
+            "type": "boolean"
+          },
+          "version": {
+            "default": false,
+            "description": "print version and exit",
+            "type": "boolean"
+          },
+          "yes": {
+            "default": false,
+            "description": "confirm a confirmation-gated operation",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "tsacl-posture-default",
+      "nonDeterministicFields": [
+        "data.meta.idempotency_key",
+        "data.meta.span_id",
+        "data.meta.trace_id",
+        "meta.idempotency_key",
+        "meta.span_id",
+        "meta.trace_id"
+      ]
+    },
+    {
+      "description": "Remove a default source posture or clear all defaults if NAME is omitted",
+      "inputSchema": {
+        "properties": {
+          "api-key": {
+            "description": "Tailscale API access token (default: TAILSCALE_API_KEY)",
+            "type": "string"
+          },
+          "color": {
+            "default": "auto",
+            "description": "colorize human output: auto|always|never",
+            "type": "string"
+          },
+          "dry-run": {
+            "default": false,
+            "description": "emit the envelope without side effects",
+            "type": "boolean"
+          },
+          "file": {
+            "default": "acl.json",
+            "description": "policy file (typed edits preserve comments in JSON and HuJSON)",
+            "type": "string"
+          },
+          "format": {
+            "description": "output format: human|json",
+            "type": "string"
+          },
+          "help": {
+            "default": false,
+            "description": "help for remove",
+            "type": "boolean"
+          },
+          "idempotency-key": {
+            "description": "opaque key used to prevent duplicate-create retries",
+            "type": "string"
+          },
+          "if-match": {
+            "description": "upload: explicit ETag overriding the policy-adjacent observed value",
+            "type": "string"
+          },
+          "indeterminate": {
+            "default": "warn",
+            "description": "test only: indeterminate assertion exit policy: fail|warn|ignore (check always exits 10)",
+            "type": "string"
+          },
+          "max-policy-bytes": {
+            "default": 16777216,
+            "description": "largest policy, merge input, or lint config to read, in bytes (1 to 1073741824)",
+            "type": "integer"
+          },
+          "oauth-client-id": {
+            "description": "OAuth client ID (default: TAILSCALE_OAUTH_CLIENT_ID)",
+            "type": "string"
+          },
+          "oauth-client-secret": {
+            "description": "OAuth client secret (default: TAILSCALE_OAUTH_CLIENT_SECRET)",
+            "type": "string"
+          },
+          "roster": {
+            "description": "test/check: PATH to a JSON login-to-role roster, asserting it is complete and authoritative",
+            "type": "string"
+          },
+          "sanitize": {
+            "default": "off",
+            "description": "output sanitization level: off|identity|strict (a non-off TAILSCALE_SANITIZE value overrides this flag)",
+            "type": "string"
+          },
+          "schema": {
+            "default": false,
+            "description": "print the machine-readable tool schema (JSON) and exit",
+            "type": "boolean"
+          },
+          "strict": {
+            "default": false,
+            "description": "test/check: reject a policy containing an unparseable rule instead of warning",
+            "type": "boolean"
+          },
+          "tailnet": {
+            "description": "tailnet name or ID (default: TAILSCALE_TAILNET)",
+            "type": "string"
+          },
+          "verbose": {
+            "default": false,
+            "description": "log operational detail to stderr",
+            "type": "boolean"
+          },
+          "version": {
+            "default": false,
+            "description": "print version and exit",
+            "type": "boolean"
+          },
+          "yes": {
+            "default": false,
+            "description": "confirm a confirmation-gated operation",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "tsacl-posture-default-remove",
+      "nonDeterministicFields": [
+        "data.meta.idempotency_key",
+        "data.meta.span_id",
+        "data.meta.trace_id",
+        "meta.idempotency_key",
+        "meta.span_id",
+        "meta.trace_id"
+      ]
+    },
+    {
+      "description": "Replace default source postures",
+      "inputSchema": {
+        "properties": {
+          "api-key": {
+            "description": "Tailscale API access token (default: TAILSCALE_API_KEY)",
+            "type": "string"
+          },
+          "color": {
+            "default": "auto",
+            "description": "colorize human output: auto|always|never",
+            "type": "string"
+          },
+          "dry-run": {
+            "default": false,
+            "description": "emit the envelope without side effects",
+            "type": "boolean"
+          },
+          "file": {
+            "default": "acl.json",
+            "description": "policy file (typed edits preserve comments in JSON and HuJSON)",
+            "type": "string"
+          },
+          "format": {
+            "description": "output format: human|json",
+            "type": "string"
+          },
+          "help": {
+            "default": false,
+            "description": "help for set",
+            "type": "boolean"
+          },
+          "idempotency-key": {
+            "description": "opaque key used to prevent duplicate-create retries",
+            "type": "string"
+          },
+          "if-match": {
+            "description": "upload: explicit ETag overriding the policy-adjacent observed value",
+            "type": "string"
+          },
+          "indeterminate": {
+            "default": "warn",
+            "description": "test only: indeterminate assertion exit policy: fail|warn|ignore (check always exits 10)",
+            "type": "string"
+          },
+          "max-policy-bytes": {
+            "default": 16777216,
+            "description": "largest policy, merge input, or lint config to read, in bytes (1 to 1073741824)",
+            "type": "integer"
+          },
+          "oauth-client-id": {
+            "description": "OAuth client ID (default: TAILSCALE_OAUTH_CLIENT_ID)",
+            "type": "string"
+          },
+          "oauth-client-secret": {
+            "description": "OAuth client secret (default: TAILSCALE_OAUTH_CLIENT_SECRET)",
+            "type": "string"
+          },
+          "roster": {
+            "description": "test/check: PATH to a JSON login-to-role roster, asserting it is complete and authoritative",
+            "type": "string"
+          },
+          "sanitize": {
+            "default": "off",
+            "description": "output sanitization level: off|identity|strict (a non-off TAILSCALE_SANITIZE value overrides this flag)",
+            "type": "string"
+          },
+          "schema": {
+            "default": false,
+            "description": "print the machine-readable tool schema (JSON) and exit",
+            "type": "boolean"
+          },
+          "strict": {
+            "default": false,
+            "description": "test/check: reject a policy containing an unparseable rule instead of warning",
+            "type": "boolean"
+          },
+          "tailnet": {
+            "description": "tailnet name or ID (default: TAILSCALE_TAILNET)",
+            "type": "string"
+          },
+          "verbose": {
+            "default": false,
+            "description": "log operational detail to stderr",
+            "type": "boolean"
+          },
+          "version": {
+            "default": false,
+            "description": "print version and exit",
+            "type": "boolean"
+          },
+          "yes": {
+            "default": false,
+            "description": "confirm a confirmation-gated operation",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "tsacl-posture-default-set",
+      "nonDeterministicFields": [
+        "data.meta.idempotency_key",
+        "data.meta.span_id",
+        "data.meta.trace_id",
+        "meta.idempotency_key",
+        "meta.span_id",
+        "meta.trace_id"
+      ]
+    },
+    {
       "description": "Remove a posture definition",
       "inputSchema": {
         "properties": {

@@ -163,6 +163,8 @@ const (
 	commandHostSet               = "host set"
 	commandPostureSet            = "posture set"
 	commandPostureRemove         = "posture remove"
+	commandPostureDefaultSet     = "posture default set"
+	commandPostureDefaultRemove  = "posture default remove"
 	commandAutoApproverAdd       = "auto-approver add"
 	commandAutoApproverRemove    = "auto-approver remove"
 	commandExternalTailnetAdd    = "external-tailnet add"
@@ -3848,6 +3850,8 @@ func commandCatalog() []schemaCommand {
 			"posture set NAME EXPR [EXPR ...] [--comment TEXT]",
 		},
 		{commandPostureRemove, "Remove a posture definition", "posture remove NAME"},
+		{commandPostureDefaultSet, defaultSetHelp, commandPostureDefaultSet + " NAME [NAME ...]"},
+		{commandPostureDefaultRemove, defaultRemoveHelp, commandPostureDefaultRemove + " [NAME]"},
 		{
 			commandAutoApproverAdd,
 			"Add auto-approvers for a route or the exit-node list; idempotent and merges into an existing route",

@@ -61,6 +61,8 @@ tsacl --file acl.json nodeattr remove --target tag:k8s --attr funnel
 tsacl --file acl.hujson tag-owner add tag:web autogroup:admin  # comments preserved
 tsacl --file acl.json host set web 100.64.0.10
 tsacl --file acl.json posture set posture:labCompliant "custom:labCompliant == true"
+tsacl --file acl.json posture default set labCompliant
+tsacl --file acl.json posture default remove posture:labCompliant
 tsacl --file acl.json posture remove posture:labCompliant
 tsacl --file acl.hujson auto-approver add --route 10.0.0.0/8 --approver group:neteng
 tsacl --file acl.hujson auto-approver add --exit-node --approver tag:exit-node
@@ -249,6 +251,8 @@ access tokens are refreshed in memory and are not written to disk.
 | `host set` | Set a host alias to an address (`--comment`) |
 | `posture set` | Add or replace a posture's expression list (`--comment`) |
 | `posture remove` | Remove a posture definition |
+| `posture default set NAME [NAME ...]` | Replace the default source postures |
+| `posture default remove [NAME]` | Remove one default or clear all defaults |
 | `auto-approver add` | Add an `--approver` to a `--route CIDR` approver list or the `--exit-node` list (repeatable, idempotent, merges into an existing route; `--comment`) |
 | `auto-approver remove` | Remove approvers; an emptied route key or `exitNode` member is pruned rather than left as an empty list |
 | `test add` | Add repeatable `--deny DST:PORT` / `--accept DST:PORT` assertions for `--src`, with repeatable `--src-posture-attr KEY=VALUE` for posture tests; merges by source and attribute set and never renumbers existing assertion IDs |
@@ -636,6 +640,12 @@ therefore deliberately limited to this endpoint; upload and every other API
 operation continue to use the official client resource methods.
 
 ### Posture authoring: deliberate prefix asymmetry
+
+`posture default set` replaces `defaultSrcPosture` in argument order.
+`posture default remove NAME` removes every occurrence of that name.
+Omitting NAME clears all defaults, which can broaden access for rules that
+inherit them. Explicit rule postures stay unchanged. Both commands accept
+bare or `posture:`-prefixed names and leave undefined references to lint.
 
 `posture set` and `posture remove` accept a posture name in two forms: an
 explicit `posture:NAME` or a bare `NAME`, both of which resolve to the canonical

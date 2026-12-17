@@ -86,6 +86,16 @@
       "usage": "posture remove NAME"
     },
     {
+      "name": "posture default set",
+      "summary": "Replace default source postures",
+      "usage": "posture default set NAME [NAME ...]"
+    },
+    {
+      "name": "posture default remove",
+      "summary": "Remove a default source posture or clear all defaults if NAME is omitted",
+      "usage": "posture default remove [NAME]"
+    },
+    {
       "name": "auto-approver add",
       "summary": "Add auto-approvers for a route or the exit-node list; idempotent and merges into an existing route",
       "usage": "auto-approver add (--route CIDR | --exit-node) --approver SELECTOR [--approver SELECTOR ...] [--comment TEXT]"
