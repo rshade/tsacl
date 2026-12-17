@@ -12,12 +12,15 @@ import (
 	"strings"
 
 	"github.com/rshade/ax-go"
+	"github.com/rshade/ax-go/contract"
 	"github.com/spf13/cobra"
 
 	"github.com/rshade/tsacl/internal/aclpolicy"
 	"github.com/rshade/tsacl/internal/observedstate"
 	"github.com/rshade/tsacl/internal/policydiff"
 	"github.com/rshade/tsacl/internal/tailapi"
+	"github.com/rshade/tsacl/pkg/policycore/errcode"
+	"github.com/rshade/tsacl/pkg/policycore/hujsonedit"
 )
 
 // mutationNouns are the parents whose add, remove, and set leaves edit the
@@ -79,13 +82,14 @@ func rehearseOnPrivateCopy(
 	inner func(*cobra.Command, []string) error,
 ) error {
 	realPath := deps.opts.file
+	limits := deps.opts.policyFiles().Limits
 	dir, err := os.MkdirTemp("", "tsacl-dry-run-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(dir)
 	tempPath := filepath.Join(dir, filepath.Base(realPath))
-	before, err := copyIfPresent(realPath, tempPath)
+	before, err := snapshotPolicy(limits, realPath, tempPath)
 	if err != nil {
 		return err
 	}
@@ -100,19 +104,101 @@ func rehearseOnPrivateCopy(
 	runErr := inner(cmd, args)
 	deps.opts.file = realPath
 
-	after, readErr := readIfPresent(tempPath)
-	if readErr != nil {
-		return readErr
-	}
 	if res := *deps.result; res != nil {
 		res.DryRun = true
 		res.Message = strings.ReplaceAll(res.Message, tempPath, realPath)
 		res.File = strings.ReplaceAll(res.File, tempPath, realPath)
-		if res.Diff == "" && !bytes.Equal(before, after) {
-			res.Diff = policydiff.Unified("current", before, realPath, after)
+		if res.Diff == "" {
+			if diffErr := diffPrivateCopy(res, before, limits, tempPath, realPath); diffErr != nil {
+				return diffErr
+			}
 		}
 	}
 	return rewritePath(runErr, tempPath, realPath)
+}
+
+// diffPrivateCopy fills res.Diff from the rehearsed copy, reading it under
+// the read limit. When either side is over the limit the diff is omitted and
+// the message says so.
+func diffPrivateCopy(res *result, before policySnapshot, limits hujsonedit.Options, tempPath, realPath string) error {
+	if before.oversize {
+		omitDiff(res, "current", realPath, limits)
+		return nil
+	}
+	after, err := readBounded(limits, tempPath)
+	switch {
+	case isTooLarge(err):
+		omitDiff(res, "rehearsed", realPath, limits)
+	case err != nil:
+		return err
+	case !bytes.Equal(before.data, after):
+		res.Diff = policydiff.Unified("current", before.data, realPath, after)
+	}
+	return nil
+}
+
+// policySnapshot is what a rehearsal knows of --file before the command ran:
+// its bytes, or only that it was over the read limit.
+type policySnapshot struct {
+	data     []byte
+	oversize bool
+}
+
+// snapshotPolicy copies from to the private path under the read limit. A file
+// over the limit is not copied: a sparse stand-in one byte over the limit
+// takes its place, so a command that reads it fails with config_too_large as
+// a real run would, and one that only checks the file exists still finds it.
+func snapshotPolicy(limits hujsonedit.Options, from, to string) (policySnapshot, error) {
+	data, err := readBounded(limits, from)
+	switch {
+	case isTooLarge(err):
+		return policySnapshot{oversize: true}, writeStandIn(to, limitOf(limits)+1)
+	case err != nil || data == nil:
+		return policySnapshot{}, err
+	}
+	return policySnapshot{data: data}, os.WriteFile(to, data, 0o600)
+}
+
+func writeStandIn(path string, size int64) error {
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if err = file.Truncate(size); err != nil {
+		_ = file.Close()
+		return err
+	}
+	return file.Close()
+}
+
+// readBounded is readIfPresent under the read limit.
+func readBounded(limits hujsonedit.Options, path string) ([]byte, error) {
+	data, err := limits.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	return data, err
+}
+
+func isTooLarge(err error) bool {
+	var coded *contract.Error
+	return errors.As(err, &coded) && coded.ErrorCode == errcode.ConfigTooLarge
+}
+
+func limitOf(limits hujsonedit.Options) int64 {
+	if limits.MaxBytes == 0 {
+		return hujsonedit.DefaultMaxBytes
+	}
+	return limits.MaxBytes
+}
+
+// omitDiff records why a successful dry run reports no diff: one side of it,
+// the current file or the rehearsed result, is over the read limit, and
+// reading it in full would defeat the limit.
+func omitDiff(res *result, side, path string, limits hujsonedit.Options) {
+	res.Diff = ""
+	res.Message += fmt.Sprintf(" (diff omitted: the %s %s is larger than --max-policy-bytes %d)",
+		side, path, limitOf(limits))
 }
 
 func copyIfPresent(from, to string) ([]byte, error) {
@@ -154,11 +240,15 @@ func rehearseMerge(files aclpolicy.Files, request mergeRequest) (*result, error)
 		return res, err
 	}
 	res.DryRun = true
-	before, readErr := readIfPresent(target)
-	if readErr != nil {
+	before, readErr := readBounded(files.Limits, target)
+	switch {
+	case isTooLarge(readErr):
+		omitDiff(res, "current", target, files.Limits)
+	case readErr != nil:
 		return res, readErr
-	}
-	if !bytes.Equal(before, merged) {
+	case int64(len(merged)) > limitOf(files.Limits):
+		omitDiff(res, "rehearsed", target, files.Limits)
+	case !bytes.Equal(before, merged):
 		res.Diff = policydiff.Unified("current", before, target, merged)
 	}
 	return res, err
