@@ -3,7 +3,7 @@ module github.com/rshade/tsacl
 go 1.27.4
 
 require (
-	github.com/itchyny/gojq v0.12.20
+	github.com/itchyny/gojq v0.12.21
 	github.com/jaxxstorm/tscli v0.12.0
 	github.com/rogpeppe/go-internal v1.16.0
 	github.com/rs/zerolog v1.35.1
