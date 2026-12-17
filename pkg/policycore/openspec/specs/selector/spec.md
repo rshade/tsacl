@@ -42,42 +42,45 @@ non-match rather than infinite recursion or a spurious match.
   `Matches("group:cycle", "eve@example.com", "")` is called
 - **THEN** it returns `false` rather than recursing indefinitely
 
-### Requirement: Hosts and IPSets expand transitively, with cycle protection, before address containment
+### Requirement: Hosts and IPSets expand to literal addresses before containment
 
-`ExpandAddressSelector` SHALL resolve a selector through `Policy.Hosts` and
-`Policy.IPSets` to the concrete addresses or prefixes it ultimately names,
-following a `Hosts` alias to another `Hosts` entry transitively, returning a
-selector matching neither form unchanged, and returning no values for a
-`Hosts` cycle rather than recursing indefinitely. A selector that names an
-`IPSets` entry SHALL expand to the prefixes that set materializes to under
-the ipset grammar — operations applied in order, ranges expanded, `host:`
-references resolved, nested `ipset:` references recursed — rendered as
-prefix strings, and SHALL expand to no values when the set cannot be
-materialized. A nil policy document declares no aliases, so every selector
+`ExpandAddressSelector` SHALL return a `Hosts` value as written. A literal
+address or prefix SHALL NOT be looked up again as a host name, and any other
+value SHALL NOT be followed. A selector that names an `IPSets` entry SHALL
+expand to the prefixes that set materializes to under the ipset grammar —
+operations applied in order, ranges expanded, `host:` references resolved,
+nested `ipset:` references recursed — rendered as prefix strings, and SHALL
+expand to no values when the set cannot be materialized. A selector matching
+neither SHALL be returned unchanged, and a cycle SHALL NOT recurse
+indefinitely. A nil policy document declares no aliases, so every selector
 SHALL expand to itself unchanged rather than panicking — address expansion
 runs on every selector that is not a group, so a panic there reaches every
-caller of `Matches`. `AddressContains` SHALL report whether one
-address-or-prefix value covers another, comparing a prefix against a wider
-prefix, a prefix against an address, and two addresses for equality.
+caller of `Matches`.
 
-#### Scenario: A host alias resolves transitively to its CIDR
+#### Scenario: A hosts value must be a literal address or prefix
 
-- **WHEN** `Hosts` maps `"alias"` to `"web"` and `"web"` to `"10.1.0.0/16"`,
-  and `ExpandAddressSelector("alias", policy)` is called
+- **WHEN** `Hosts` maps `"a"` to `"b"` and `"b"` to `"10.10.20.1"`, and
+  `ExpandAddressSelector("a", policy)` is called
+- **THEN** it returns `["b"]` and does not return `["10.10.20.1"]`
+
+#### Scenario: A literal host value is returned and not looked up again
+
+- **WHEN** `Hosts` maps `"web"` to `"10.1.0.0/16"`, and
+  `ExpandAddressSelector("web", policy)` is called
 - **THEN** it returns `["10.1.0.0/16"]`
 
-#### Scenario: A cyclic host alias expands to nothing
+#### Scenario: A cyclic host alias returns the immediate value
 
 - **WHEN** `Hosts` maps `"a"` to `"b"` and `"b"` to `"a"`, and
   `ExpandAddressSelector("a", policy)` is called
-- **THEN** it returns an empty result rather than recursing indefinitely
+- **THEN** it returns `["b"]` rather than recursing indefinitely
 
 #### Scenario: A host selector matches a query address it contains
 
 - **WHEN** `Hosts` maps `"web"` to `"10.1.0.0/16"` and
   `Matches("web", "10.1.2.3", "")` is called
 - **THEN** it returns `true`, because address expansion resolves `"web"` to
-  its CIDR and `AddressContains` reports the query address covered
+  its CIDR and that CIDR covers the query address
 
 #### Scenario: An ipset with a remove operation matches what the add kept
 
@@ -102,6 +105,17 @@ prefix, a prefix against an address, and two addresses for equality.
   `IsPublicAddress("8.8.8.8", nil)` are called
 - **THEN** the first returns `["web"]` and the second returns `true`,
   neither panicking
+
+### Requirement: Address containment compares prefixes and addresses
+
+`AddressContains` SHALL report whether one address-or-prefix value covers
+another, comparing a prefix against a wider prefix, a prefix against an
+address, and two addresses for equality.
+
+#### Scenario: A prefix covers an address inside it
+
+- **WHEN** `AddressContains("10.1.0.0/16", "10.1.2.3")` is called
+- **THEN** it returns `true`
 
 ### Requirement: LooksLikeUser distinguishes a login from a group or tag
 
