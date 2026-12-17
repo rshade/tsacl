@@ -17,6 +17,10 @@ tests, and `docs/` the guides. Tests sit beside the code as `*_test.go`;
 fixtures belong in `testdata/`. Do not add a `go.mod` under `pkg/` without
 deciding to version `policycore` separately.
 
+Planning lives in `ROADMAP.md`, bounded by `CONTEXT.md`. `/roadmap sync` keeps
+its sections, the `roadmap/*` labels, and the quarterly milestones
+(`YYYY-QN - Description`, one per roadmap phase) in step.
+
 ## Build, Test, and Development Commands
 
 Tool versions and tasks live in `mise.toml`; CI runs the same tasks.
