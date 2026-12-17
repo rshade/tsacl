@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.3.0](https://github.com/rshade/tsacl/compare/v0.2.0...v0.3.0) (2026-12-17)
+
+
+### Features
+
+* **tsacl:** manage default source postures ([#111](https://github.com/rshade/tsacl/issues/111)) ([8713872](https://github.com/rshade/tsacl/commit/8713872e2d6a178b9daf3beb8910e0d32705bd08))
+* **tsacl:** support service auto-approvers ([#112](https://github.com/rshade/tsacl/issues/112)) ([f1e599d](https://github.com/rshade/tsacl/commit/f1e599d26d37dd4aa04218f72585048f7436f84b))
+
+
+### Bug Fixes
+
+* **deps:** bump Go to 1.27.5 and golang.org/x/net to v0.64.0 ([#107](https://github.com/rshade/tsacl/issues/107)) ([dd64b95](https://github.com/rshade/tsacl/commit/dd64b953a616d06fcebe147106bcb683484b849c))
+* **deps:** update github.com/tailscale/hujson digest to 8cf2fc3 ([#93](https://github.com/rshade/tsacl/issues/93)) ([1667ea2](https://github.com/rshade/tsacl/commit/1667ea2aaae463cc83e25ad88551aa7ca97f7159))
+* **deps:** update module github.com/itchyny/gojq to v0.12.21 ([#104](https://github.com/rshade/tsacl/issues/104)) ([61a46bc](https://github.com/rshade/tsacl/commit/61a46bcc339699a1d24d2d9b8fe92696f3328f34))
+* **deps:** update module golang.org/x/sys to v0.51.0 ([#105](https://github.com/rshade/tsacl/issues/105)) ([1111fc5](https://github.com/rshade/tsacl/commit/1111fc5f403974c425d0d23ce6a615719ac43510))
+* **deps:** update module golang.org/x/term to v0.49.0 ([#109](https://github.com/rshade/tsacl/issues/109)) ([7089acd](https://github.com/rshade/tsacl/commit/7089acda25ccd7c4db3224c6012aa8417029c80f))
+* **deps:** update module tailscale.com to v1.106.7 ([#94](https://github.com/rshade/tsacl/issues/94)) ([37277b1](https://github.com/rshade/tsacl/commit/37277b112b5408ea7d8c41c0f7cc91341e4415a4))
+* **deps:** update module tailscale.com/client/tailscale/v2 to v2.13.0 ([#110](https://github.com/rshade/tsacl/issues/110)) ([d94a1f5](https://github.com/rshade/tsacl/commit/d94a1f511e8160288f5ab5bf9c7922f4020e954d))
+
 ## [0.2.0](https://github.com/rshade/tsacl/compare/v0.1.0...v0.2.0) (2026-11-25)
 
 
