@@ -372,7 +372,8 @@ it from whatever earlier members contributed, so a later `add` re-contributes
 space an earlier `remove` withdrew. A `host:` reference is one `Hosts` lookup
 whose value must be a literal address or prefix, a range contributes every
 address between its ends, `autogroup:internet` contributes the public address
-space (every address the `autogroup:internet` selector matches, so
+space (every IPv4 and native IPv6 address the `autogroup:internet` selector
+matches, and like every other member no IPv4-mapped address, so
 `["add autogroup:internet", "remove 8.8.8.0/24"]` covers `1.1.1.1` and not
 `8.8.8.8`), and an `ipset:` reference recurses. Nested
 references are memoized within a call, so a set reached through two paths is

@@ -28,9 +28,11 @@ func TestIPSetOperationOf(t *testing.T) {
 }
 
 // The ipset member and the selector share one definition of the internet: an
-// address is in the materialized space exactly when publicPrefix reports its
-// host prefix public. The sample is every edge of every exclusion, its IPv4-
-// mapped form, and a fixed-seed spread across both families.
+// IPv4 or native IPv6 address is in the materialized space exactly when
+// publicPrefix reports its host prefix public, and no IPv4-mapped address is,
+// as no other ipset member covers one. The sample is every edge of every
+// exclusion, its IPv4-mapped form, and a fixed-seed spread across both
+// families.
 func TestPublicAddressSpaceAgreesWithPublicPrefix(t *testing.T) {
 	t.Parallel()
 
@@ -67,7 +69,7 @@ func TestPublicAddressSpaceAgreesWithPublicPrefix(t *testing.T) {
 	}
 
 	for _, address := range sample {
-		want := publicPrefix(netip.PrefixFrom(address, address.BitLen()))
+		want := !address.Is4In6() && publicPrefix(netip.PrefixFrom(address, address.BitLen()))
 		if got := space.Contains(address); got != want {
 			t.Errorf("public space contains %s = %t; publicPrefix says %t", address, got, want)
 		}

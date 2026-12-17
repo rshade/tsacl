@@ -36,13 +36,22 @@ question the policy file answers, which is the gap the issue exists to close.
 
 ### Derive the space from the existing exclusion lists
 
-`publicAddressSpace` builds `0.0.0.0/0` and `::/0`, removes the two lists, and
-handles IPv4-mapped IPv6 the way `publicPrefix` does: it unmaps and applies the
-IPv4 list. The mapped range `::ffff:0:0/96` is removed from the IPv6 half and
-the public IPv4 space is added back in mapped form. One source of truth means
-a new exclusion lands in the selector and the ipset member together. A test
-pins the property: for every sampled address, the set covers it exactly when
-`publicPrefix` reports its host prefix public.
+`publicAddressSpace` builds `0.0.0.0/0` and `::/0` and removes the two lists.
+One source of truth means a new exclusion lands in the selector and the ipset
+member together. A test pins the property: for every sampled IPv4 and native
+IPv6 address, the set covers it exactly when `publicPrefix` reports its host
+prefix public.
+
+### Contribute no IPv4-mapped IPv6 addresses
+
+The space also drops `::ffff:0:0/96`. An earlier draft added the public IPv4
+space back in mapped form, to agree with the selector, which unmaps. Review
+found the hole that opened: members apply in order, and a later IPv4 `remove
+8.8.8.0/24` withdraws only the IPv4 prefix, so `::ffff:8.8.8.8` stayed in the
+set and `check` reported it reachable. No other ipset member covers a mapped
+address either (a literal `8.8.8.0/24` never contains `::ffff:8.8.8.8`), so
+leaving them out keeps every member, and every `remove`, in one model. A
+mapped destination is not something a node routes on the wire.
 
 The covering is a few dozen prefixes, far below the 65536-prefix expansion
 limit, and is built per member rather than cached in package state.

@@ -64,10 +64,12 @@ re-contributes space an earlier `remove` withdrew. A target SHALL contribute
 its prefix or address, every address of an inclusive range, the single
 address or prefix its `host:` alias's `Hosts` entry holds, the resolved
 address space of a nested `ipset:` reference, or, for `autogroup:internet`,
-the public address space: every address the `autogroup:internet` selector
-matches, which excludes private, Tailscale CGNAT and ULA, loopback,
-link-local, multicast, and the other reserved ranges, with an IPv4-mapped
-IPv6 address public exactly when its IPv4 address is. A `remove` SHALL
+the public address space: every IPv4 and native IPv6 address the
+`autogroup:internet` selector matches, which excludes private, Tailscale
+CGNAT and ULA, loopback, link-local, multicast, and the other reserved
+ranges. Like every other member, `autogroup:internet` SHALL contribute no
+IPv4-mapped IPv6 address, so an IPv4 `remove` leaves no mapped twin behind.
+A `remove` SHALL
 withdraw a `host:` alias's address when that address lies inside the removed
 range, exactly as it withdraws any other contributed address.
 
@@ -113,8 +115,8 @@ range, exactly as it withdraws any other contributed address.
 - **WHEN** `ipset:x` is `["add autogroup:internet", "remove 8.8.8.0/24"]`
   and `ResolveIPSet("ipset:x", policy)` is called
 - **THEN** it returns prefixes that cover `1.1.1.1` and `2606:4700::1111`
-  and do not cover `8.8.8.8`, `10.0.0.1`, `100.101.102.103`, or
-  `fd7a:115c:a1e0::1`
+  and do not cover `8.8.8.8`, `::ffff:8.8.8.8`, `10.0.0.1`,
+  `100.101.102.103`, or `fd7a:115c:a1e0::1`
 
 ## REMOVED Requirements
 

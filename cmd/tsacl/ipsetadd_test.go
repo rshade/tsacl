@@ -143,7 +143,9 @@ func TestIPSetAddInternetMemberAuthorsAndResolves(t *testing.T) {
 		code   int
 	}{
 		{dst: "8.8.8.8:443", status: statusFailed, code: exitFailed},
+		{dst: "[::ffff:8.8.8.8]:443", status: statusFailed, code: exitFailed},
 		{dst: "1.1.1.1:443", status: statusOK, code: exitOK},
+		{dst: "[2606:4700::1111]:443", status: statusOK, code: exitOK},
 		{dst: "10.0.0.1:443", status: statusFailed, code: exitFailed},
 	} {
 		stdout, err = runTSACL(t, path, cmdCheck, "--src", "tag:x", "--dst", tc.dst)
