@@ -47,7 +47,7 @@ func ipsetMemberFinding(name string, index int, raw string, err error) LintFindi
 		Rule:        locator,
 		Value:       raw,
 		Evidence:    fmt.Sprintf("ipset %s member %q: %s", name, raw, err),
-		Remediation: "rewrite the member as an address, CIDR, range, host: alias, or ipset: reference",
+		Remediation: "rewrite the member as an address, CIDR, range, host: alias, ipset: reference, or autogroup:internet",
 		Trace: []string{
 			locator,
 			err.Error(),

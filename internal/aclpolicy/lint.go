@@ -272,7 +272,7 @@ func LintCatalog() []LintCheck {
 		{
 			LintIPSetMemberInvalid,
 			LintError,
-			"an ipset member is not an address, CIDR, range, host: alias, or ipset: reference",
+			"an ipset member is not an address, CIDR, range, host: alias, ipset: reference, or autogroup:internet",
 		},
 		{
 			LintIPSetReferenceUndefined,

@@ -94,6 +94,75 @@ func TestIPSetAddMemberFormsRoundTrip(t *testing.T) {
 	}
 }
 
+// The control plane accepts autogroup:internet as an ipset member, bare or
+// under an operation (validated against /acl/validate, rshade/tsacl#96). The
+// set is authorable, lints clean, and check resolves it to the public address
+// space the remove trims rather than reporting indeterminate.
+func TestIPSetAddInternetMemberAuthorsAndResolves(t *testing.T) {
+	t.Parallel()
+	const fixture = `{
+	"tagOwners": {"tag:x": ["autogroup:admin"]},
+	"grants": [{"src": ["tag:x"], "dst": ["ipset:egress"], "ip": ["tcp:443"]}],
+}`
+	path := filepath.Join(t.TempDir(), "acl.hujson")
+	writeTestPolicy(t, path, fixture)
+
+	stdout, err := runTSACL(t, path, cmdIPSet, subAdd, "--name", "ipset:egress",
+		"--member", "add autogroup:internet", "--member", "remove 8.8.8.0/24")
+	if err != nil {
+		t.Fatalf("ipset add autogroup:internet: %v", err)
+	}
+	if status := decodeStatus(t, stdout); status != statusOK {
+		t.Errorf("status = %s, want %s", status, statusOK)
+	}
+	policy, err := aclpolicy.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantMembers := []string{"add autogroup:internet", "remove 8.8.8.0/24"}
+	if !slices.Equal(policy.IPSets["ipset:egress"], wantMembers) {
+		t.Errorf("ipset:egress = %q, want %q", policy.IPSets["ipset:egress"], wantMembers)
+	}
+
+	stdout, err = runTSACL(t, path, cmdIPSet, subAdd, "--name", "ipset:egress",
+		"--member", "add  autogroup:internet")
+	if err != nil {
+		t.Fatalf("repeat add: %v", err)
+	}
+	if status := decodeStatus(t, stdout); status != statusNoChanges {
+		t.Errorf("repeat status = %s, want %s", status, statusNoChanges)
+	}
+
+	if _, err = runTSACL(t, path, cmdLint); err != nil {
+		t.Errorf("lint of an autogroup:internet ipset = %v", err)
+	}
+
+	for _, tc := range []struct {
+		dst    string
+		status string
+		code   int
+	}{
+		{dst: "8.8.8.8:443", status: statusFailed, code: exitFailed},
+		{dst: "1.1.1.1:443", status: statusOK, code: exitOK},
+		{dst: "10.0.0.1:443", status: statusFailed, code: exitFailed},
+	} {
+		stdout, err = runTSACL(t, path, cmdCheck, "--src", "tag:x", "--dst", tc.dst)
+		if code := exitCode(err); code != tc.code {
+			t.Errorf("check --dst %s exit code = %d, want %d (error %v)", tc.dst, code, tc.code, err)
+		}
+		if status := decodeStatus(t, stdout); status != tc.status {
+			t.Errorf("check --dst %s status = %s, want %s", tc.dst, status, tc.status)
+		}
+	}
+
+	if _, err = runTSACL(t, path, cmdIPSet, subAdd, "--name", "ipset:egress",
+		"--member", "add autogroup:member"); err == nil {
+		t.Fatal("ipset add accepted autogroup:member")
+	} else if !strings.Contains(err.Error(), "autogroup:internet is the only autogroup an ipset accepts") {
+		t.Errorf("autogroup:member error = %q", err)
+	}
+}
+
 func TestIPSetAddCIDRFlagIsUnchanged(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "acl.hujson")
@@ -193,7 +262,7 @@ func TestIPSetAddHelpDescribesMemberForms(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"--member", "--cidr", "host:ALIAS", "ipset:NAME", "add|remove"} {
+	for _, want := range []string{"--member", "--cidr", "host:ALIAS", "ipset:NAME", "autogroup:internet", "add|remove"} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Errorf("help lacks %q:\n%s", want, stdout.String())
 		}
