@@ -84,7 +84,7 @@ func addSubcommands(root *cobra.Command, deps *commandDeps) {
 
 	autoApprover := &cobra.Command{
 		Use:   cmdAutoApprover,
-		Short: "Manage route and exit-node auto-approvers",
+		Short: "Manage route, service and exit-node auto-approvers",
 		RunE:  runParentCommand,
 	}
 	autoApprover.AddCommand(newAutoApproverAddCommand(deps), newAutoApproverRemoveCommand(deps))
@@ -604,23 +604,31 @@ func newPostureRemoveCommand(deps *commandDeps) *cobra.Command {
 	}
 }
 
+// Reject an explicitly empty service before it can fall through to another target.
+func autoApproverArgs(cmd *cobra.Command, args []string) error {
+	if cmd.Flags().Changed("service") && cmd.Flags().Lookup("service").Value.String() == "" {
+		return usagef("--service requires svc:NAME or svc:*")
+	}
+	return cobra.NoArgs(cmd, args)
+}
+
 // newAutoApproverAddCommand takes the section as flags rather than as
 // positionals the way tag-owner add does because exitNode has no key: one
 // positional grammar cannot name both "the 10.0.0.0/8 entry" and "the flat
 // list" without a sentinel value.
 func newAutoApproverAddCommand(deps *commandDeps) *cobra.Command {
-	var route string
+	var route, service string
 	var exitNode bool
 	var approvers stringListFlag
 	var comment string
 	var overwriteComment bool
 	cmd := &cobra.Command{
 		Use:   subAdd,
-		Short: "Add auto-approvers for a route or the exit-node list",
-		Args:  cobra.NoArgs,
+		Short: "Add route, service or exit-node auto-approvers",
+		Args:  autoApproverArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out, err := runAutoApproverAdd(
-				deps.opts.policyFiles(), deps.opts.file, route, exitNode, []string(approvers),
+				deps.opts.policyFiles(), deps.opts.file, route, service, exitNode, []string(approvers),
 				comment, cmd.Flags().Changed(commentFlagName), overwriteComment,
 			)
 			*deps.result = out
@@ -628,6 +636,7 @@ func newAutoApproverAddCommand(deps *commandDeps) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&route, "route", "", "CIDR whose approver list to edit (autoApprovers.routes)")
+	cmd.Flags().StringVar(&service, "service", "", "service key (svc:NAME or svc:*) in autoApprovers.services")
 	cmd.Flags().BoolVar(&exitNode, "exit-node", false,
 		"edit the exit-node approver list instead (autoApprovers.exitNode)")
 	cmd.Flags().Var(&approvers, "approver",
@@ -637,22 +646,23 @@ func newAutoApproverAddCommand(deps *commandDeps) *cobra.Command {
 }
 
 func newAutoApproverRemoveCommand(deps *commandDeps) *cobra.Command {
-	var route string
+	var route, service string
 	var exitNode bool
 	var approvers stringListFlag
 	cmd := &cobra.Command{
 		Use:   subRemove,
-		Short: "Remove auto-approvers, pruning an emptied route key",
-		Args:  cobra.NoArgs,
+		Short: "Remove auto-approvers, pruning emptied entries",
+		Args:  autoApproverArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			out, err := runAutoApproverRemove(
-				deps.opts.policyFiles(), deps.opts.file, route, exitNode, []string(approvers),
+				deps.opts.policyFiles(), deps.opts.file, route, service, exitNode, []string(approvers),
 			)
 			*deps.result = out
 			return err
 		},
 	}
 	cmd.Flags().StringVar(&route, "route", "", "CIDR whose approver list to edit (autoApprovers.routes)")
+	cmd.Flags().StringVar(&service, "service", "", "service key (svc:NAME or svc:*) in autoApprovers.services")
 	cmd.Flags().BoolVar(&exitNode, "exit-node", false,
 		"edit the exit-node approver list instead (autoApprovers.exitNode)")
 	cmd.Flags().Var(&approvers, "approver",

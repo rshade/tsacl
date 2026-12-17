@@ -58,6 +58,11 @@ func TestMutationMessagesSanitizeEditedIdentities(t *testing.T) {
 			operational: []string{tagName},
 		},
 		{
+			name: "service auto-approver add", changed: empty,
+			noop:   object(fmt.Sprintf(`"autoApprovers": {"services": {"svc:private-web": [%q]}}`, tagName)),
+			args:   []string{"auto-approver", "add", "--service", "svc:private-web", "--approver", tagName},
+			hidden: []string{"svc:private-web"},
+		}, {
 			name: "auto-approver add", changed: empty,
 			noop: object(fmt.Sprintf(
 				`"autoApprovers": {"routes": {%q: [%q]}}`, routeAdd, tagName,

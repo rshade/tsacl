@@ -25,11 +25,9 @@ import (
 // legacy member whose value is null ("Routes": null), which takes the
 // create-the-block branch and writes a second lowercase member beside it;
 // checkDuplicateMembers compares names exactly, so it does not catch that pair.
-//
-// services is deliberately absent: no command authors it (see the issue's
-// scope note), and remove's emptiness judgment only ever preserves it.
 const (
 	autoApproversKey         = "autoApprovers"
+	autoApproversServicesKey = "services"
 	autoApproversRoutesKey   = "routes"
 	autoApproversExitNodeKey = "exitNode"
 )
@@ -40,29 +38,20 @@ const (
 type AutoApproverEdit struct {
 	Operations []PatchOperation
 
-	// Route is the routes key the edit targeted, as the file spells it — which
-	// is not always the canonical prefix the caller asked for (see
-	// resolveRouteKey). A caller that names the edited node afterwards, to
-	// attach a comment or to phrase a result message, must use this rather than
-	// its own argument, or it addresses a member the patch never touched. It is
-	// empty for an exit-node edit, which has no key.
-	Route string
+	// Key keeps the file's spelling of the route or service. Exit nodes have no key.
+	Key     string
+	section string
 }
 
 // Changed reports whether the edit has any file operations to apply.
-func (e AutoApproverEdit) Changed() bool { return len(e.Operations) != 0 }
+func (edit AutoApproverEdit) Changed() bool { return len(edit.Operations) != 0 }
 
-// AutoApproverSegments returns the path segments of the member an
-// auto-approver comment belongs to: the route's member under
-// autoApprovers.routes, or the autoApprovers.exitNode member when route is
-// empty. The comment anchors to the member rather than to one approver
-// element so a note recorded while adding one approver still describes the
-// entry after a later edit adds or removes the others.
-func AutoApproverSegments(route string) []string {
-	if route == "" {
+// Segments identifies the edited member for comment placement.
+func (edit AutoApproverEdit) Segments() []string {
+	if edit.Key == "" {
 		return []string{autoApproversKey, autoApproversExitNodeKey}
 	}
-	return []string{autoApproversKey, autoApproversRoutesKey, route}
+	return []string{autoApproversKey, edit.section, edit.Key}
 }
 
 // NormalizeAutoApproverRoute canonicalizes a route key for
@@ -134,36 +123,54 @@ func AddRouteApprovers(policy *Policy, route string, approvers []string) (AutoAp
 	if err != nil {
 		return AutoApproverEdit{}, err
 	}
-	var existing []string
-	autoApprovers := policy.AutoApprovers
-	if autoApprovers != nil {
-		if route, err = resolveRouteKey(autoApprovers.Routes, route); err != nil {
+	var routes map[string][]string
+	if policy.AutoApprovers != nil {
+		routes = policy.AutoApprovers.Routes
+		route, err = resolveRouteKey(routes, route)
+		if err != nil {
 			return AutoApproverEdit{}, err
 		}
-		existing = autoApprovers.Routes[route]
 	}
+	edit := AutoApproverEdit{Key: route, section: autoApproversRoutesKey}
+	return edit.add(policy, routes, approvers), nil
+}
+
+// AddServiceApprovers merges approvers into a validated service key.
+func AddServiceApprovers(policy *Policy, service string, approvers []string) (AutoApproverEdit, error) {
+	approvers, err := validateAutoApproverSelectors(approvers)
+	if err != nil {
+		return AutoApproverEdit{}, err
+	}
+	var services map[string][]string
+	if policy.AutoApprovers != nil {
+		services = policy.AutoApprovers.Services
+	}
+	edit := AutoApproverEdit{Key: service, section: autoApproversServicesKey}
+	return edit.add(policy, services, approvers), nil
+}
+
+func (edit AutoApproverEdit) add(policy *Policy, entries map[string][]string, approvers []string) AutoApproverEdit {
+	existing := entries[edit.Key]
 	missing := missingApprovers(existing, approvers)
-	edit := AutoApproverEdit{Route: route}
 	if len(missing) == 0 {
-		return edit, nil
+		return edit
 	}
+	entry := map[string][]string{edit.Key: missing}
 	switch {
-	case autoApprovers == nil:
-		edit.Operations = append(edit.Operations, PatchAdd(
-			tailscale.ACLAutoApprovers{Routes: map[string][]string{route: missing}}, autoApproversKey))
-	case autoApprovers.Routes == nil:
-		edit.Operations = append(edit.Operations, PatchAdd(
-			map[string][]string{route: missing}, autoApproversKey, autoApproversRoutesKey))
+	case policy.AutoApprovers == nil:
+		edit.Operations = []PatchOperation{
+			PatchAdd(map[string]map[string][]string{edit.section: entry}, autoApproversKey),
+		}
+	case entries == nil:
+		edit.Operations = []PatchOperation{PatchAdd(entry, autoApproversKey, edit.section)}
 	case existing == nil:
-		edit.Operations = append(edit.Operations, PatchAdd(
-			missing, autoApproversKey, autoApproversRoutesKey, route))
+		edit.Operations = []PatchOperation{PatchAdd(missing, edit.Segments()...)}
 	default:
 		for _, approver := range missing {
-			edit.Operations = append(edit.Operations, PatchAdd(
-				approver, autoApproversKey, autoApproversRoutesKey, route, "-"))
+			edit.Operations = append(edit.Operations, PatchAdd(approver, autoApproversKey, edit.section, edit.Key, "-"))
 		}
 	}
-	return edit, nil
+	return edit
 }
 
 // AddExitNodeApprovers adds every absent approver to the exit-node list, by
@@ -212,32 +219,45 @@ func RemoveRouteApprovers(policy *Policy, route string, approvers []string) (Aut
 	if err != nil {
 		return AutoApproverEdit{}, err
 	}
-	autoApprovers := policy.AutoApprovers
-	if autoApprovers == nil {
-		return AutoApproverEdit{Route: route}, nil
+	edit := AutoApproverEdit{Key: route, section: autoApproversRoutesKey}
+	if policy.AutoApprovers == nil {
+		return edit, nil
 	}
-	if route, err = resolveRouteKey(autoApprovers.Routes, route); err != nil {
+	routes := policy.AutoApprovers.Routes
+	edit.Key, err = resolveRouteKey(routes, route)
+	if err != nil {
 		return AutoApproverEdit{}, err
 	}
-	existing := autoApprovers.Routes[route]
-	indexes := approverIndexes(existing, approvers)
-	edit := AutoApproverEdit{Route: route}
-	if len(indexes) == 0 {
+	return edit.remove(routes[edit.Key], approvers), nil
+}
+
+// RemoveServiceApprovers removes selectors from one validated service key.
+func RemoveServiceApprovers(policy *Policy, service string, approvers []string) (AutoApproverEdit, error) {
+	approvers, err := validateAutoApproverSelectors(approvers)
+	if err != nil {
+		return AutoApproverEdit{}, err
+	}
+	edit := AutoApproverEdit{Key: service, section: autoApproversServicesKey}
+	if policy.AutoApprovers == nil {
 		return edit, nil
+	}
+	return edit.remove(policy.AutoApprovers.Services[service], approvers), nil
+}
+
+func (edit AutoApproverEdit) remove(existing, approvers []string) AutoApproverEdit {
+	indexes := approverIndexes(existing, approvers)
+	if len(indexes) == 0 {
+		return edit
 	}
 	if len(indexes) == len(existing) {
-		edit.Operations = append(edit.Operations,
-			PatchRemove(autoApproversKey, autoApproversRoutesKey, route))
-		edit.Operations = append(edit.Operations, pruneAutoApprovers(autoApproversRoutesKey)...)
-		return edit, nil
+		edit.Operations = append(edit.Operations, PatchRemove(edit.Segments()...))
+		edit.Operations = append(edit.Operations, pruneAutoApprovers(edit.section)...)
+		return edit
 	}
-	// Element removals walk backward so earlier indexes stay valid, the same
-	// rule RemoveAssertions applies to test entries.
 	for _, index := range slices.Backward(indexes) {
-		edit.Operations = append(edit.Operations, PatchRemove(
-			autoApproversKey, autoApproversRoutesKey, route, strconv.Itoa(index)))
+		edit.Operations = append(edit.Operations, PatchRemove(append(edit.Segments(), strconv.Itoa(index))...))
 	}
-	return edit, nil
+	return edit
 }
 
 // RemoveExitNodeApprovers removes every occurrence of each named approver
@@ -254,23 +274,7 @@ func RemoveExitNodeApprovers(policy *Policy, approvers []string) (AutoApproverEd
 	if autoApprovers == nil {
 		return AutoApproverEdit{}, nil
 	}
-	existing := autoApprovers.ExitNode
-	indexes := approverIndexes(existing, approvers)
-	var edit AutoApproverEdit
-	if len(indexes) == 0 {
-		return edit, nil
-	}
-	if len(indexes) == len(existing) {
-		edit.Operations = append(edit.Operations,
-			PatchRemove(autoApproversKey, autoApproversExitNodeKey))
-		edit.Operations = append(edit.Operations, pruneAutoApprovers("")...)
-		return edit, nil
-	}
-	for _, index := range slices.Backward(indexes) {
-		edit.Operations = append(edit.Operations, PatchRemove(
-			autoApproversKey, autoApproversExitNodeKey, strconv.Itoa(index)))
-	}
-	return edit, nil
+	return AutoApproverEdit{}.remove(autoApprovers.ExitNode, approvers), nil
 }
 
 // pruneAutoApprovers lists the comment-aware prunes that follow a removal:

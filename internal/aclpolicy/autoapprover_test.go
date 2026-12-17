@@ -464,9 +464,9 @@ func TestAutoApproverRemoveWithoutBlockIsANoOp(t *testing.T) {
 		t.Errorf("route remove against an absent block produced %d operation(s)", len(routeEdit.Operations))
 	}
 	// Route survives the early return so a caller naming the edited node does
-	// not fall through to AutoApproverSegments("") and address exitNode.
-	if routeEdit.Route != "10.0.0.0/8" {
-		t.Errorf("Route = %q, want the requested prefix", routeEdit.Route)
+	// not fall through to exit-node segments and address exitNode.
+	if routeEdit.Key != "10.0.0.0/8" {
+		t.Errorf("Route = %q, want the requested prefix", routeEdit.Key)
 	}
 	exitEdit, err := aclpolicy.RemoveExitNodeApprovers(mustLoad(t, `{}`), []string{"tag:exit"})
 	if err != nil {
@@ -521,11 +521,15 @@ func removeExitNode(t *testing.T, content string, approvers ...string) (string, 
 
 func TestAutoApproverSegments(t *testing.T) {
 	t.Parallel()
-	if got, want := aclpolicy.AutoApproverSegments("10.0.0.0/8"),
+	edit, err := aclpolicy.AddRouteApprovers(&aclpolicy.Policy{}, "10.0.0.0/8", []string{"tag:test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := edit.Segments(),
 		[]string{"autoApprovers", "routes", "10.0.0.0/8"}; !slices.Equal(got, want) {
 		t.Errorf("route segments = %v, want %v", got, want)
 	}
-	if got, want := aclpolicy.AutoApproverSegments(""),
+	if got, want := (aclpolicy.AutoApproverEdit{}).Segments(),
 		[]string{"autoApprovers", "exitNode"}; !slices.Equal(got, want) {
 		t.Errorf("exit-node segments = %v, want %v", got, want)
 	}
