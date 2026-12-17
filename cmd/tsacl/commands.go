@@ -80,6 +80,7 @@ func addSubcommands(root *cobra.Command, deps *commandDeps) {
 
 	posture := &cobra.Command{Use: cmdPosture, Short: "Manage posture definitions", RunE: runParentCommand}
 	posture.AddCommand(newPostureSetCommand(deps), newPostureRemoveCommand(deps))
+	posture.AddCommand(newPostureDefaultCommand(deps))
 
 	autoApprover := &cobra.Command{
 		Use:   cmdAutoApprover,
