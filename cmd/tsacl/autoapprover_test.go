@@ -437,6 +437,26 @@ func TestAutoApproverUsageErrorsLeaveFileUntouched(t *testing.T) {
 			"--approver",
 			"group:ops",
 		},
+		"empty service with exit node": {
+			"auto-approver",
+			"remove",
+			"--service=",
+			"--exit-node",
+			"--approver",
+			"tag:exit-node",
+		},
+		"invalid service": {"auto-approver", "add", "--service", "svc:a/b", "--approver", "tag:ops"},
+		"service and route": {
+			"auto-approver",
+			"remove",
+			"--service",
+			"svc:web",
+			"--route",
+			"10.0.0.0/8",
+			"--approver",
+			"tag:ops",
+		},
+		"service and exit node": {"auto-approver", "add", "--service", "svc:*", "--exit-node", "--approver", "tag:ops"},
 		"neither section":       {"auto-approver", "add", "--approver", "group:ops"},
 		"route is not a CIDR":   {"auto-approver", "add", "--route", "web", "--approver", "group:ops"},
 		"no approver on add":    {"auto-approver", "add", "--route", "10.0.0.0/8"},
@@ -513,5 +533,52 @@ func TestAutoApproverRemoveRejectsInvalidRoute(t *testing.T) {
 	}
 	if string(after) != string(original) {
 		t.Errorf("rejected edit changed file:\n%s", after)
+	}
+}
+
+func TestAutoApproverServices(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "acl.hujson")
+	writeTestPolicy(t, path, autoApproverPolicy)
+	run := func(args ...string) {
+		t.Helper()
+		if _, err := runTSACL(t, path, append([]string{"auto-approver"}, args...)...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("add", "--service", "svc:web", "--approver", "tag:web")
+	run("add", "--service", "svc:*", "--approver", "tag:k8s", "--comment", "Cluster services")
+	merge := []string{
+		"add",
+		"--service",
+		"svc:*",
+		"--approver",
+		"tag:k8s",
+		"--approver",
+		"tag:ops",
+		"--approver",
+		"tag:ops",
+	}
+	run(merge...)
+	first := readPolicy(t, path)
+	run(merge...)
+	if readPolicy(t, path) != first || !strings.Contains(first, "Cluster services") {
+		t.Fatalf("repeat changed policy or lost comment: %s", first)
+	}
+	policy, err := aclpolicy.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := policy.AutoApprovers.Services["svc:*"]; !slices.Equal(got, []string{"tag:k8s", "tag:ops"}) {
+		t.Fatalf("wildcard approvers = %v", got)
+	}
+	run("remove", "--service", "svc:*", "--approver", "tag:k8s")
+	run("remove", "--service", "svc:*", "--approver", "tag:ops")
+	if got := readPolicy(t, path); strings.Contains(got, "svc:*") || !strings.Contains(got, "svc:web") {
+		t.Fatal(got)
+	}
+	run("remove", "--service", "svc:web", "--approver", "tag:web")
+	if got := readPolicy(t, path); got != autoApproverPolicy {
+		t.Fatalf("round trip changed policy: %s", got)
 	}
 }

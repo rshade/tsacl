@@ -167,6 +167,11 @@
                 "usage": "CIDR whose approver list to edit (autoApprovers.routes)"
               },
               {
+                "name": "service",
+                "type": "string",
+                "usage": "service key (svc:NAME or svc:*) in autoApprovers.services"
+              },
+              {
                 "name": "api-key",
                 "type": "string",
                 "usage": "Tailscale API access token (default: TAILSCALE_API_KEY)"
@@ -281,7 +286,7 @@
               "meta.span_id",
               "meta.trace_id"
             ],
-            "short": "Add auto-approvers for a route or the exit-node list",
+            "short": "Add route, service or exit-node auto-approvers",
             "use": "add"
           },
           {
@@ -310,6 +315,11 @@
                 "usage": "CIDR whose approver list to edit (autoApprovers.routes)"
               },
               {
+                "name": "service",
+                "type": "string",
+                "usage": "service key (svc:NAME or svc:*) in autoApprovers.services"
+              },
+              {
                 "name": "api-key",
                 "type": "string",
                 "usage": "Tailscale API access token (default: TAILSCALE_API_KEY)"
@@ -424,7 +434,7 @@
               "meta.span_id",
               "meta.trace_id"
             ],
-            "short": "Remove auto-approvers, pruning an emptied route key",
+            "short": "Remove auto-approvers, pruning emptied entries",
             "use": "remove"
           }
         ],
@@ -551,7 +561,7 @@
           "meta.span_id",
           "meta.trace_id"
         ],
-        "short": "Manage route and exit-node auto-approvers",
+        "short": "Manage route, service and exit-node auto-approvers",
         "use": "auto-approver"
       },
       {

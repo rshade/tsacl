@@ -97,13 +97,13 @@
     },
     {
       "name": "auto-approver add",
-      "summary": "Add auto-approvers for a route or the exit-node list; idempotent and merges into an existing route",
-      "usage": "auto-approver add (--route CIDR | --exit-node) --approver SELECTOR [--approver SELECTOR ...] [--comment TEXT]"
+      "summary": "Merge approvers for a route, service (including svc:*) or the exit-node list",
+      "usage": "auto-approver add (--route CIDR | --service svc:NAME | --exit-node) --approver SELECTOR [--approver SELECTOR ...] [--comment TEXT]"
     },
     {
       "name": "auto-approver remove",
-      "summary": "Remove auto-approvers; an emptied route key or exitNode member is pruned rather than left as an empty list",
-      "usage": "auto-approver remove (--route CIDR | --exit-node) --approver SELECTOR [--approver SELECTOR ...]"
+      "summary": "Remove auto-approvers; an emptied route, service or exitNode member is pruned rather than left as an empty list",
+      "usage": "auto-approver remove (--route CIDR | --service svc:NAME | --exit-node) --approver SELECTOR [--approver SELECTOR ...]"
     },
     {
       "name": "external-tailnet add",

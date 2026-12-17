@@ -1,7 +1,7 @@
 {
   "tools": [
     {
-      "description": "Add auto-approvers for a route or the exit-node list",
+      "description": "Add route, service or exit-node auto-approvers",
       "inputSchema": {
         "properties": {
           "api-key": {
@@ -94,6 +94,10 @@
             "description": "print the machine-readable tool schema (JSON) and exit",
             "type": "boolean"
           },
+          "service": {
+            "description": "service key (svc:NAME or svc:*) in autoApprovers.services",
+            "type": "string"
+          },
           "strict": {
             "default": false,
             "description": "test/check: reject a policy containing an unparseable rule instead of warning",
@@ -132,7 +136,7 @@
       ]
     },
     {
-      "description": "Remove auto-approvers, pruning an emptied route key",
+      "description": "Remove auto-approvers, pruning emptied entries",
       "inputSchema": {
         "properties": {
           "api-key": {
@@ -215,6 +219,10 @@
             "default": false,
             "description": "print the machine-readable tool schema (JSON) and exit",
             "type": "boolean"
+          },
+          "service": {
+            "description": "service key (svc:NAME or svc:*) in autoApprovers.services",
+            "type": "string"
           },
           "strict": {
             "default": false,

@@ -25,6 +25,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -1875,17 +1876,26 @@ func runPostureRemove(files aclpolicy.Files, path string, args []string) (*resul
 	return res, nil
 }
 
-// resolveAutoApproverTarget enforces the exactly-one-section rule shared by
-// auto-approver add and remove and returns the canonical route, or "" when
-// the edit targets the exit-node list.
-func resolveAutoApproverTarget(command, route string, exitNode bool) (string, error) {
+var serviceKey = regexp.MustCompile(`^svc:(\*|[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)$`)
+
+// resolveAutoApproverTarget validates one target before loading the policy.
+func resolveAutoApproverTarget(command, route, service string, exitNode bool) (string, error) {
+	if service != "" {
+		if route != "" || exitNode {
+			return "", usagef("%s takes only one of --route, --service or --exit-node", command)
+		}
+		if !serviceKey.MatchString(service) {
+			return "", usagef("--service requires svc:NAME or svc:*")
+		}
+		return service, nil
+	}
 	switch {
 	case exitNode && strings.TrimSpace(route) != "":
 		return "", usagef("%s takes either --route or --exit-node, not both", command)
 	case exitNode:
 		return "", nil
 	case strings.TrimSpace(route) == "":
-		return "", usagef("%s requires --route CIDR or --exit-node", command)
+		return "", usagef("%s requires --route CIDR, --service svc:NAME or --exit-node", command)
 	default:
 		canonical, err := aclpolicy.NormalizeAutoApproverRoute(route)
 		if err != nil {
@@ -1895,21 +1905,24 @@ func resolveAutoApproverTarget(command, route string, exitNode bool) (string, er
 	}
 }
 
-// autoApproverTargetName phrases the edited section for result messages.
-func autoApproverTargetName(route string) string {
-	if route == "" {
+func autoApproverTargetName(edit aclpolicy.AutoApproverEdit, service string) string {
+	if service != "" {
+		return "service " + service
+	}
+	if edit.Key == "" {
 		return "exitNode"
 	}
-	return "route " + route
+	return "route " + edit.Key
 }
 
-// editedRoute registers the CIDR a route message names. An exit-node edit has
-// no CIDR in its message, so it records nothing.
-func editedRoute(route string) []editedValue {
-	if route == "" {
+func editedAutoApprover(edit aclpolicy.AutoApproverEdit, service string) []editedValue {
+	if service != "" {
+		return []editedValue{editedHostname(service)}
+	}
+	if edit.Key == "" {
 		return nil
 	}
-	return []editedValue{editedSelector(route)}
+	return []editedValue{editedSelector(edit.Key)}
 }
 
 // runAutoApproverAdd implements "auto-approver add". The approver list merges
@@ -1917,13 +1930,13 @@ func editedRoute(route string) []editedValue {
 // no-op — see aclpolicy.AddRouteApprovers.
 func runAutoApproverAdd(
 	files aclpolicy.Files,
-	path, route string,
+	path, route, service string,
 	exitNode bool,
 	approvers []string,
 	comment string,
 	commentSet, overwriteComment bool,
 ) (*result, error) {
-	target, err := resolveAutoApproverTarget(commandAutoApproverAdd, route, exitNode)
+	target, err := resolveAutoApproverTarget(commandAutoApproverAdd, route, service, exitNode)
 	if err != nil {
 		return nil, err
 	}
@@ -1939,26 +1952,29 @@ func runAutoApproverAdd(
 		return nil, err
 	}
 	var edit aclpolicy.AutoApproverEdit
-	if target == "" {
+	switch {
+	case service != "":
+		edit, err = aclpolicy.AddServiceApprovers(policy, service, approvers)
+	case target == "":
 		edit, err = aclpolicy.AddExitNodeApprovers(policy, approvers)
-	} else {
+	default:
 		edit, err = aclpolicy.AddRouteApprovers(policy, target, approvers)
 	}
 	if err != nil {
 		return nil, usageError{err}
 	}
 	operations := slices.Clone(edit.Operations)
-	// edit.Route, not target: a policy that spells the key unmasked keeps that
+	// edit.Key, not target: a policy that spells the key unmasked keeps that
 	// spelling, and the comment has to name the member the patch actually
 	// touched.
 	commentOps, err := commentOperations(
-		files, path, comment, overwriteComment, aclpolicy.AutoApproverSegments(edit.Route)...)
+		files, path, comment, overwriteComment, edit.Segments()...)
 	if err != nil {
 		return nil, err
 	}
 	operations = append(operations, commentOps...)
 
-	name := autoApproverTargetName(edit.Route)
+	name := autoApproverTargetName(edit, service)
 	res := newResult(commandAutoApproverAdd, statusNoChanges,
 		fmt.Sprintf("approvers already present for %s in %s", name, path))
 	if len(operations) > 0 {
@@ -1976,7 +1992,7 @@ func runAutoApproverAdd(
 		res = newResult(commandAutoApproverAdd, statusOK, message)
 	}
 	res.File = path
-	res.Edited = editedRoute(edit.Route)
+	res.Edited = editedAutoApprover(edit, service)
 	return res, nil
 }
 
@@ -1984,9 +2000,9 @@ func runAutoApproverAdd(
 // approver of a route prunes the route key rather than leaving an empty list
 // behind — see aclpolicy.RemoveRouteApprovers.
 func runAutoApproverRemove(
-	files aclpolicy.Files, path, route string, exitNode bool, approvers []string,
+	files aclpolicy.Files, path, route, service string, exitNode bool, approvers []string,
 ) (*result, error) {
-	target, err := resolveAutoApproverTarget(commandAutoApproverRemove, route, exitNode)
+	target, err := resolveAutoApproverTarget(commandAutoApproverRemove, route, service, exitNode)
 	if err != nil {
 		return nil, err
 	}
@@ -1998,15 +2014,18 @@ func runAutoApproverRemove(
 		return nil, err
 	}
 	var edit aclpolicy.AutoApproverEdit
-	if target == "" {
+	switch {
+	case service != "":
+		edit, err = aclpolicy.RemoveServiceApprovers(policy, service, approvers)
+	case target == "":
 		edit, err = aclpolicy.RemoveExitNodeApprovers(policy, approvers)
-	} else {
+	default:
 		edit, err = aclpolicy.RemoveRouteApprovers(policy, target, approvers)
 	}
 	if err != nil {
 		return nil, usageError{err}
 	}
-	name := autoApproverTargetName(edit.Route)
+	name := autoApproverTargetName(edit, service)
 	res := newResult(commandAutoApproverRemove, statusNoChanges,
 		fmt.Sprintf("approvers not present for %s in %s", name, path))
 	if edit.Changed() {
@@ -2017,7 +2036,7 @@ func runAutoApproverRemove(
 			fmt.Sprintf("removed approvers from %s in %s", name, path))
 	}
 	res.File = path
-	res.Edited = editedRoute(edit.Route)
+	res.Edited = editedAutoApprover(edit, service)
 	return res, nil
 }
 
@@ -3854,14 +3873,14 @@ func commandCatalog() []schemaCommand {
 		{commandPostureDefaultRemove, defaultRemoveHelp, commandPostureDefaultRemove + " [NAME]"},
 		{
 			commandAutoApproverAdd,
-			"Add auto-approvers for a route or the exit-node list; idempotent and merges into an existing route",
-			"auto-approver add (--route CIDR | --exit-node) --approver SELECTOR [--approver SELECTOR ...] [--comment TEXT]",
+			"Merge approvers for a route, service (including svc:*) or the exit-node list",
+			"auto-approver add (--route CIDR | --service svc:NAME | --exit-node) --approver SELECTOR [--approver SELECTOR ...] [--comment TEXT]",
 		},
 		{
 			commandAutoApproverRemove,
-			"Remove auto-approvers; an emptied route key or exitNode member is pruned rather than " +
+			"Remove auto-approvers; an emptied route, service or exitNode member is pruned rather than " +
 				"left as an empty list",
-			"auto-approver remove (--route CIDR | --exit-node) --approver SELECTOR [--approver SELECTOR ...]",
+			"auto-approver remove (--route CIDR | --service svc:NAME | --exit-node) --approver SELECTOR [--approver SELECTOR ...]",
 		},
 		{
 			commandExternalTailnetAdd,
