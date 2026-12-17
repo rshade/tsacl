@@ -342,10 +342,13 @@ Set `HaveRoles` from that distinction, not from the map's length.
 grammar and returns an `IPSetMember{Operation, Kind, Target}`. A member is an
 optional `add` or `remove` operation word followed by one target: a CIDR
 prefix, a bare address, an inclusive range `A-B`, a `host:<alias>` reference,
-or an `ipset:<name>` reference. `Target` is canonical for the address-bearing
-kinds — the prefix masked, an address or a range's ends rendered from their
-parsed form, a bare address never promoted to a `/32` — and kept as written
-for `host:` and `ipset:` references. `IPSetMember.String` renders the
+an `ipset:<name>` reference, or `autogroup:internet` (kind
+`IPSetMemberAutogroup`, the only autogroup the control plane accepts in an
+ipset; any other `autogroup:` target is rejected by name). `Target` is
+canonical for the address-bearing kinds — the prefix masked, an address or a
+range's ends rendered from their parsed form, a bare address never promoted to
+a `/32` — and kept as written for `host:` and `ipset:` references and
+`autogroup:internet`. `IPSetMember.String` renders the
 canonical spelling, which is what an authoring tool compares for idempotence.
 Whether a referenced host or ipset exists is the caller's question; the parser
 has no policy.
@@ -368,15 +371,18 @@ and an `add` contribute their target's address space, and a `remove` withdraws
 it from whatever earlier members contributed, so a later `add` re-contributes
 space an earlier `remove` withdrew. A `host:` reference is one `Hosts` lookup
 whose value must be a literal address or prefix, a range contributes every
-address between its ends, and an `ipset:` reference recurses. Nested
+address between its ends, `autogroup:internet` contributes the public address
+space (every address the `autogroup:internet` selector matches, so
+`["add autogroup:internet", "remove 8.8.8.0/24"]` covers `1.1.1.1` and not
+`8.8.8.8`), and an `ipset:` reference recurses. Nested
 references are memoized within a call, so a set reached through two paths is
 resolved once and is not a cycle. This is the shape the control plane
 enforces: a `remove` withdraws a `host:` alias's address like any other, and a
 node compiles a range into the same covering.
 
 A set that cannot be materialized is an error naming the set and the member,
-never a partial set: a member that does not parse (which includes
-`autogroup:internet` until the grammar learns it), an implicit member beside
+never a partial set: a member that does not parse (an autogroup other than
+`autogroup:internet` among them), an implicit member beside
 a `remove` (the rule `ValidateIPSetOperations` enforces), a `host:` alias that is
 undefined or whose `Hosts` value names something other than an address or
 prefix, an `ipset:` reference that is undefined or already on the current

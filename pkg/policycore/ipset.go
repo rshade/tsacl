@@ -34,12 +34,18 @@ const (
 	IPSetMemberHost IPSetMemberKind = "host"
 	// IPSetMemberIPSet is an ipset:<name> reference to another ipset.
 	IPSetMemberIPSet IPSetMemberKind = "ipset"
+	// IPSetMemberAutogroup is autogroup:internet, the only autogroup the
+	// control plane accepts as an ipset member. It names the public address
+	// space.
+	IPSetMemberAutogroup IPSetMemberKind = "autogroup"
 )
 
 const (
-	ipsetHostPrefix  = "host:"
-	ipsetIPSetPrefix = "ipset:"
-	ipsetRangeSep    = "-"
+	ipsetHostPrefix      = "host:"
+	ipsetIPSetPrefix     = "ipset:"
+	ipsetAutogroupPrefix = "autogroup:"
+	ipsetInternet        = "autogroup:internet"
+	ipsetRangeSep        = "-"
 	// ipsetOperationFields is the field count of an explicit "add X" or
 	// "remove X" member; a lone field is an implicit member.
 	ipsetOperationFields = 2
@@ -47,8 +53,9 @@ const (
 
 // IPSetMember is one parsed ipset member. Target is canonical for the
 // address-bearing kinds — a masked prefix, an address or range rendered from
-// its parsed form — and kept as written for host: and ipset: references, so
-// two spellings of one member compare equal through String.
+// its parsed form — and kept as written for host: and ipset: references and
+// autogroup:internet, so two spellings of one member compare equal through
+// String.
 type IPSetMember struct {
 	Operation IPSetOperation
 	Kind      IPSetMemberKind
@@ -75,8 +82,9 @@ func (m IPSetMember) HostAlias() (string, bool) {
 
 // ParseIPSetMember classifies one raw ipset member using the control plane's
 // grammar: an optional add/remove operation word followed by a CIDR prefix, a
-// bare address, an inclusive range A-B, a host:<alias> reference, or an
-// ipset:<name> reference. It is syntax only: whether a referenced host or
+// bare address, an inclusive range A-B, a host:<alias> reference, an
+// ipset:<name> reference, or autogroup:internet. Any other autogroup is
+// rejected. It is syntax only: whether a referenced host or
 // ipset exists is the caller's question, because answering it needs a policy.
 func ParseIPSetMember(member string) (IPSetMember, error) {
 	operation, target, err := splitIPSetOperation(member)
@@ -175,6 +183,13 @@ func parseIPSetTarget(target string) (IPSetMemberKind, string, error) {
 			return "", "", errors.New("has no alias after the " + ipsetHostPrefix + " prefix")
 		}
 		return IPSetMemberHost, target, nil
+	}
+	if strings.HasPrefix(target, ipsetAutogroupPrefix) {
+		if target != ipsetInternet {
+			return "", "", errors.New(
+				"is an autogroup, and " + ipsetInternet + " is the only autogroup an ipset accepts")
+		}
+		return IPSetMemberAutogroup, target, nil
 	}
 	if from, to, ok := strings.Cut(target, ipsetRangeSep); ok {
 		canonical, err := canonicalIPSetRange(from, to)

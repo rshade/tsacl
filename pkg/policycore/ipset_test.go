@@ -67,6 +67,25 @@ func TestParseIPSetMemberAcceptsEveryForm(t *testing.T) {
 				Operation: policycore.IPSetAdd, Kind: policycore.IPSetMemberRange, Target: "198.51.100.2-198.51.100.3",
 			},
 		},
+		{
+			name: "autogroup:internet is a member",
+			raw:  "autogroup:internet",
+			want: policycore.IPSetMember{Kind: policycore.IPSetMemberAutogroup, Target: "autogroup:internet"},
+		},
+		{
+			name: "add wraps autogroup:internet",
+			raw:  "add autogroup:internet",
+			want: policycore.IPSetMember{
+				Operation: policycore.IPSetAdd, Kind: policycore.IPSetMemberAutogroup, Target: "autogroup:internet",
+			},
+		},
+		{
+			name: "remove wraps autogroup:internet",
+			raw:  "remove autogroup:internet",
+			want: policycore.IPSetMember{
+				Operation: policycore.IPSetRemove, Kind: policycore.IPSetMemberAutogroup, Target: "autogroup:internet",
+			},
+		},
 	}
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -92,6 +111,7 @@ func TestIPSetMemberStringRendersCanonically(t *testing.T) {
 		"remove 10.1.2.3/16":      "remove 10.1.0.0/16",
 		"ipset:base":              "ipset:base",
 		"2001:DB8::1-2001:DB8::9": "2001:db8::1-2001:db8::9",
+		"add  autogroup:internet": "add autogroup:internet",
 	} {
 		member, err := policycore.ParseIPSetMember(raw)
 		if err != nil {
@@ -144,7 +164,10 @@ func TestParseIPSetMemberRejections(t *testing.T) {
 		{"empty host alias", "host:", "has no alias after the host: prefix"},
 		{"empty ipset name", "ipset:", "has no name after the ipset: prefix"},
 		{"hostname", "gateway", "is not an address, CIDR prefix, address range, host: alias, or ipset: reference"},
-		{"autogroup", "autogroup:internet", "is not an address"},
+		{"another autogroup", "autogroup:member", "autogroup:internet is the only autogroup an ipset accepts"},
+		{"another autogroup under an operation", "add autogroup:self", "autogroup:internet is the only autogroup"},
+		{"autogroup:internet is case-sensitive", "autogroup:Internet", "autogroup:internet is the only autogroup"},
+		{"bare autogroup prefix", "autogroup:", "autogroup:internet is the only autogroup"},
 	}
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {

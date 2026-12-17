@@ -154,14 +154,14 @@ func TestResolveIPSetRejectsWhatItCannotMaterialize(t *testing.T) {
 	policy := &tailscale.ACL{
 		Hosts: map[string]string{"gw": "10.9.0.1", "a": "b", "b": "10.10.20.1"},
 		IPSets: map[string][]string{
-			"ipset:bare":     {"gw"},
-			"ipset:nohost":   {"host:missing"},
-			"ipset:chain":    {"host:a"},
-			"ipset:internet": {"add autogroup:internet", "remove 8.8.8.0/24"},
-			"ipset:noset":    {"10.0.0.0/8", "ipset:missing"},
-			"ipset:a":        {"ipset:b"},
-			"ipset:b":        {"ipset:a"},
-			"ipset:mixed":    {"10.0.0.0/8", "remove 10.1.0.0/16"},
+			"ipset:bare":   {"gw"},
+			"ipset:nohost": {"host:missing"},
+			"ipset:chain":  {"host:a"},
+			"ipset:member": {"add autogroup:member", "remove 8.8.8.0/24"},
+			"ipset:noset":  {"10.0.0.0/8", "ipset:missing"},
+			"ipset:a":      {"ipset:b"},
+			"ipset:b":      {"ipset:a"},
+			"ipset:mixed":  {"10.0.0.0/8", "remove 10.1.0.0/16"},
 		},
 	}
 	tests := []struct {
@@ -178,9 +178,9 @@ func TestResolveIPSetRejectsWhatItCannotMaterialize(t *testing.T) {
 		{name: "an undefined host reference", set: "ipset:nohost", want: []string{"host:missing"}},
 		{name: "a host alias that names another alias", set: "ipset:chain", want: []string{"host:a", `"b"`}},
 		{
-			name: "a member the wire accepts but the grammar does not",
-			set:  "ipset:internet",
-			want: []string{"ipset:internet", "member 1"},
+			name: "an autogroup other than autogroup:internet",
+			set:  "ipset:member",
+			want: []string{"ipset:member", "member 1", "autogroup:member"},
 		},
 		{name: "an undefined ipset reference", set: "ipset:noset", want: []string{"member 2", "ipset:missing"}},
 		{name: "a cyclic ipset reference", set: "ipset:a", want: []string{"cyclic", "ipset:a"}},
@@ -279,5 +279,62 @@ func TestResolveIPSetBoundsExpansion(t *testing.T) {
 	policy.IPSets["ipset:wide"] = members[:count-1]
 	if _, err = policycore.ResolveIPSet("ipset:wide", policy); err != nil {
 		t.Errorf("ResolveIPSet(ipset:wide) at the limit: error = %v, want nil", err)
+	}
+}
+
+func TestResolveIPSetMaterializesTheInternetAndTrimsIt(t *testing.T) {
+	t.Parallel()
+
+	policy := &tailscale.ACL{
+		IPSets: map[string][]string{
+			"ipset:internet": {"autogroup:internet"},
+			"ipset:trimmed":  {"add autogroup:internet", "remove 8.8.8.0/24"},
+			"ipset:cut":      {"add 10.0.0.0/8", "add 8.8.8.8", "remove autogroup:internet"},
+		},
+	}
+	tests := []struct {
+		set     string
+		covers  []string
+		missing []string
+	}{
+		{
+			set:    "ipset:internet",
+			covers: []string{"1.1.1.1", "8.8.8.8", "2606:4700::1111", "::ffff:1.1.1.1"},
+			missing: []string{
+				"10.0.0.1", "100.101.102.103", "127.0.0.1", "169.254.1.1", "172.16.0.1", "192.168.1.1",
+				"224.0.0.1", "0.0.0.0", "255.255.255.255", "::1", "fd7a:115c:a1e0::1", "fe80::1",
+				"ff02::1", "::ffff:10.0.0.1", "::ffff:100.64.0.1",
+			},
+		},
+		{
+			set:     "ipset:trimmed",
+			covers:  []string{"1.1.1.1", "8.8.9.1", "2606:4700::1111"},
+			missing: []string{"8.8.8.8", "8.8.8.255", "10.0.0.1", "100.101.102.103", "fd7a:115c:a1e0::1"},
+		},
+		{
+			set:     "ipset:cut",
+			covers:  []string{"10.1.2.3"},
+			missing: []string{"8.8.8.8"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.set, func(t *testing.T) {
+			t.Parallel()
+
+			prefixes, err := policycore.ResolveIPSet(tt.set, policy)
+			if err != nil {
+				t.Fatalf("ResolveIPSet(%q) error = %v", tt.set, err)
+			}
+			for _, raw := range tt.covers {
+				if !covers(prefixes, raw) {
+					t.Errorf("ResolveIPSet(%q) does not cover %s", tt.set, raw)
+				}
+			}
+			for _, raw := range tt.missing {
+				if covers(prefixes, raw) {
+					t.Errorf("ResolveIPSet(%q) covers %s, want it excluded", tt.set, raw)
+				}
+			}
+		})
 	}
 }
