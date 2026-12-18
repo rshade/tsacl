@@ -68,3 +68,31 @@ func TestLintCatalogAdvertisesIPSetMixedOperations(t *testing.T) {
 		t.Errorf("catalog severity = %s, want error", got)
 	}
 }
+
+func TestEvaluateLintAcceptsTheInternetAsAnIPSetMember(t *testing.T) {
+	t.Parallel()
+	policy := &tailscale.ACL{
+		IPSets: map[string][]string{
+			"ipset:egress": {"add autogroup:internet", "remove 8.8.8.0/24"},
+			"ipset:bare":   {"autogroup:internet"},
+			"ipset:wrong":  {"autogroup:member"},
+		},
+		TagOwners: map[string][]string{"tag:web": {"autogroup:admin"}},
+		Grants: []tailscale.Grant{{
+			Source:      []string{"tag:web"},
+			Destination: []string{"ipset:egress", "ipset:bare", "ipset:wrong"},
+			IP:          []string{"tcp:443"},
+		}},
+	}
+	report, err := aclpolicy.EvaluateLint(policy, aclpolicy.LintOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	invalid := findingsByID(report, aclpolicy.LintIPSetMemberInvalid)
+	if len(invalid) != 1 || invalid[0].Rule != "ipsets[ipset:wrong][0]" {
+		t.Fatalf("ipset-member-invalid findings = %#v, want one, for ipset:wrong's autogroup:member", invalid)
+	}
+	if report.Summary.Error != 1 {
+		t.Errorf("summary = %#v, want only the autogroup:member error", report.Summary)
+	}
+}

@@ -74,7 +74,7 @@ func Fix(code string) string {
 	switch code {
 	case IPSetMemberInvalid:
 		return "Write the member as an address, CIDR prefix, address range A-B, " +
-			"host:ALIAS, or ipset:NAME, optionally led by add or remove."
+			"host:ALIAS, ipset:NAME, or autogroup:internet, optionally led by add or remove."
 	case IPSetOperationAmbiguous:
 		return "Prefix every member of a set that uses remove with an explicit add or remove."
 	case IPSetUndefined:

@@ -356,7 +356,7 @@ func newIPSetAddCommand(deps *commandDeps) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&name, "name", "", string(kind)+" definition name ("+string(kind)+":NAME)")
 	cmd.Flags().Var(&ipsetMemberFlag{members: &members}, "member",
-		"CIDR, address, range A-B, host:ALIAS, ipset:NAME, or add|remove MEMBER; may be repeated")
+		"CIDR, address, range A-B, host:ALIAS, ipset:NAME, autogroup:internet, or add|remove MEMBER; may be repeated")
 	cmd.Flags().Var(&ipsetMemberFlag{members: &members, cidrOnly: true}, "cidr",
 		"CIDR prefix; a --member restricted to that form; may be repeated")
 	registerCommentFlags(cmd.Flags(), &comment, &overwriteComment)

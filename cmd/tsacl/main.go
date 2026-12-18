@@ -3831,7 +3831,7 @@ func commandCatalog() []schemaCommand {
 		},
 		{
 			commandIPSetAdd,
-			"Add members to an ipset (CIDR, address, range, host:, ipset:, or add/remove operations); " +
+			"Add members to an ipset (CIDR, address, range, host:, ipset:, autogroup:internet, or add/remove operations); " +
 				"a remove requires every member to be an explicit operation; idempotent and merges into an existing ipset",
 			"ipset add --name ipset:NAME (--member MEMBER | --cidr CIDR) [--member MEMBER ...] [--cidr CIDR ...] " +
 				"[--comment TEXT]",

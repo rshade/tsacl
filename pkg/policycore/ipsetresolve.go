@@ -26,9 +26,10 @@ const (
 // whatever earlier members contributed, so a later add re-contributes space
 // an earlier remove withdrew. A host: reference is one Hosts lookup whose
 // value must be a literal address or prefix, a range contributes every
-// address between its ends, and an ipset: reference recurses with a
-// path-scoped cycle guard, a per-call memo, and the same depth and size
-// limits tsipam applies.
+// address between its ends, autogroup:internet contributes the public address
+// space the autogroup:internet selector matches, and an ipset: reference
+// recurses with a path-scoped cycle guard, a per-call memo, and the same depth
+// and size limits tsipam applies.
 //
 // A set that cannot be materialized — a member that does not parse, an
 // implicit member beside a remove (ValidateIPSetOperations), a host: alias
@@ -175,6 +176,12 @@ func (r *ipsetResolver) contribution(member IPSetMember, depth int) ([]netip.Pre
 			return nil, coded.Errorf(errcode.IPSetMemberInvalid, "%s is not an address or prefix", member.Target)
 		}
 		return []netip.Prefix{prefix}, nil
+	case IPSetMemberAutogroup:
+		space, err := publicAddressSpace()
+		if err != nil {
+			return nil, coded.Errorf(errcode.IPSetMemberInvalid, "%s: %w", member.Target, err)
+		}
+		return space.Prefixes(), nil
 	default:
 		return nil, coded.Errorf(errcode.IPSetMemberInvalid,
 			"%s has an unknown member kind %q", member.Target, member.Kind)

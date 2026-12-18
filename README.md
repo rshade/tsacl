@@ -291,7 +291,8 @@ formatting.
 
 `ipset add` accepts every member form the control plane does. `--member` takes
 a CIDR prefix or bare address, an inclusive address range `A-B`, a `host:ALIAS`
-reference, an `ipset:NAME` reference, or `add MEMBER` / `remove MEMBER`
+reference, an `ipset:NAME` reference, `autogroup:internet` (the public address
+space, the only autogroup an ipset accepts), or `add MEMBER` / `remove MEMBER`
 wrapping any of those; `--cidr` remains as the CIDR-only spelling with its
 original validation and error text, and the two may be combined, appending in
 argument order. Prefixes are masked, addresses and range ends are rendered
@@ -307,14 +308,14 @@ and `lint` reports the same shape in a hand-written policy as
 the way the control plane enforces them: members apply in order, so a
 `remove` withdraws address space an earlier `add` contributed (a `host:`
 alias's address included) and a later `add` restores it; a range covers
-every address between its ends; and a `host:` reference is the alias's
-address. A defined ipset the resolver cannot materialize — a member that does
-not parse, an implicit member beside a `remove`, a `host:` or `ipset:`
-reference the policy does not define, a cycle, or an expansion past the
-resolver's limits — makes a verdict that reaches it `indeterminate` rather
-than `not reachable`. `autogroup:internet`
-inside an ipset is the one form the control plane accepts that the shared
-grammar does not yet, so a set containing it stays indeterminate.
+every address between its ends; a `host:` reference is the alias's address;
+and `autogroup:internet` is the public address space the `autogroup:internet`
+selector matches, so `["add autogroup:internet", "remove 8.8.8.0/24"]`
+reaches `1.1.1.1` and not `8.8.8.8`. A defined ipset the resolver cannot
+materialize — a member that does not parse, an implicit member beside a
+`remove`, a `host:` or `ipset:` reference the policy does not define, a cycle,
+or an expansion past the resolver's limits — makes a verdict that reaches it
+`indeterminate` rather than `not reachable`.
 
 `normalize` is the bridge from HuJSON to general-purpose JSON tooling: it is
 read-only and emits the bare standard-JSON policy by default, so its output can

@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"go4.org/netipx"
 	tailscale "tailscale.com/client/tailscale/v2"
 )
 
@@ -138,6 +139,25 @@ func publicPrefix(prefix netip.Prefix) bool {
 		nonPublic = nonPublicIPv4Prefixes()
 	}
 	return !slices.ContainsFunc(nonPublic, prefix.Overlaps)
+}
+
+// publicAddressSpace is the address space an autogroup:internet ipset member
+// contributes: every IPv4 and native IPv6 address publicPrefix reports public,
+// built from the same non-public lists so the member and the selector share
+// one definition of the internet. Like every other ipset member it contributes
+// no IPv4-mapped IPv6 address: a later IPv4 remove could not withdraw the
+// mapped twin, so including it would leave ::ffff:8.8.8.8 in a set that
+// removed 8.8.8.0/24. It is a few dozen prefixes, cheap enough to build per
+// member rather than hold as package state.
+func publicAddressSpace() (*netipx.IPSet, error) {
+	var builder netipx.IPSetBuilder
+	builder.AddPrefix(netip.PrefixFrom(netip.IPv4Unspecified(), 0))
+	builder.AddPrefix(netip.PrefixFrom(netip.IPv6Unspecified(), 0))
+	for _, excluded := range slices.Concat(nonPublicIPv4Prefixes(), nonPublicIPv6Prefixes()) {
+		builder.RemovePrefix(excluded)
+	}
+	builder.RemovePrefix(netip.MustParsePrefix("::ffff:0:0/96"))
+	return builder.IPSet()
 }
 
 func nonPublicIPv4Prefixes() []netip.Prefix {
