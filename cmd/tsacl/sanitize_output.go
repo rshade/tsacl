@@ -1,7 +1,6 @@
 package main
 
 import (
-	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
@@ -139,7 +138,7 @@ func registerEdited(values []editedValue, output *sanitize.Sanitizer) {
 	for _, edited := range values {
 		switch edited.How {
 		case editedAsHostname:
-			output.Value("hostname", edited.Value)
+			output.Value(sanitize.KindHostname, edited.Value)
 		case editedAsAlias:
 			output.Value("alias", edited.Value)
 		case editedAsSelector:
@@ -211,10 +210,10 @@ func registerValidationIdentities(value *tailapi.ValidationResult, output *sanit
 		return
 	}
 	for _, detail := range value.Failures {
-		output.Value("login", detail.User)
+		output.Value(sanitize.KindLogin, detail.User)
 	}
 	for _, detail := range value.Warnings {
-		output.Value("login", detail.User)
+		output.Value(sanitize.KindLogin, detail.User)
 	}
 }
 
@@ -295,7 +294,7 @@ func sanitizeValidationDetails(
 	result := make([]tailapi.ValidationDetail, len(values))
 	for index, value := range values {
 		result[index] = tailapi.ValidationDetail{
-			User:     output.Value("login", value.User),
+			User:     output.Value(sanitize.KindLogin, value.User),
 			Errors:   sanitizeTextSlice(value.Errors, output),
 			Warnings: sanitizeTextSlice(value.Warnings, output),
 		}
@@ -350,102 +349,43 @@ func sanitizeTextSlice(values []string, output *sanitize.Sanitizer) []string {
 	return result
 }
 
+// sanitizeSelector adds tsacl's policy grammar, bracketed addresses and a
+// trailing :port, to the shared classification in policycore's sanitize
+// package. Classification itself, including which kinds mask at which level,
+// is never decided here.
 func sanitizeSelector(value string, output *sanitize.Sanitizer) string {
-	if value == "" {
-		return ""
-	}
 	if strings.HasPrefix(value, "[") {
 		return sanitizeBracketedSelector(value, output)
 	}
-	if address, err := netip.ParseAddr(value); err == nil {
-		return output.Value("ip", address.String())
-	}
-	if prefix, err := netip.ParsePrefix(value); err == nil {
-		return output.Value("cidr", prefix.String())
-	}
-	// A trailing :digits is a port only on a bare IP or hostname head. A known
-	// selector prefix or a login @ means the colon belongs to the name itself
-	// ("tag:8080" is one tag, not "tag" plus port 8080), so those go straight
-	// to the ordinary-selector switch unsplit.
-	if !selectorPrefixed(value) && !strings.Contains(value, "@") {
+	// Only a hostname head carries a port. A namespaced selector's colon
+	// belongs to its name ("tag:8080" is one tag), a login's @ rules a port
+	// out, and an address or prefix was already recognized whole ("::1").
+	if kind, _ := sanitize.ClassifySelector(value); kind == sanitize.KindHostname {
 		if separator := strings.LastIndexByte(value, ':'); separator > 0 && portLike(value[separator+1:]) {
 			return sanitizeSelector(value[:separator], output) + value[separator:]
 		}
 	}
-	return sanitizeOrdinarySelector(value, output)
-}
-
-// prefixedSelectorKind returns the placeholder kind for the recognized
-// selector prefix value carries, or "" when it carries none. It is the single
-// enumeration both sanitizeOrdinarySelector and the port-split guard read, so
-// the two can never disagree about which colons belong to a selector name.
-func prefixedSelectorKind(value string) string {
-	for _, prefixed := range []struct {
-		prefix string
-		kind   string
-	}{
-		{"tag:", "tag"},
-		{"group:", "group"},
-		{"ipset:", "ipset"},
-		{"svc:", "service"},
-		{cmdPosture + ":", cmdPosture},
-	} {
-		if strings.HasPrefix(value, prefixed.prefix) {
-			return prefixed.kind
-		}
-	}
-	return ""
-}
-
-// selectorPrefixed reports whether value carries a known selector prefix, in
-// which case a trailing :digits is part of the selector name, never a port.
-func selectorPrefixed(value string) bool {
-	return strings.HasPrefix(value, "autogroup:") || prefixedSelectorKind(value) != ""
+	return output.Selector(value)
 }
 
 // sanitizeBracketedSelector handles the "[addr]" and "[addr]:port" forms.
 // value is known (by the caller) to start with "[". A malformed value with
-// no closing bracket, or content after "]" that isn't a bare ":port", falls
-// through to ordinary (non-IP) selector handling rather than being torn
-// apart incorrectly.
+// no closing bracket, or content after "]" that isn't a bare ":port", is
+// classified whole rather than being torn apart incorrectly.
 func sanitizeBracketedSelector(value string, output *sanitize.Sanitizer) string {
 	end := strings.IndexByte(value, ']')
 	if end < 0 {
-		return sanitizeOrdinarySelector(value, output)
+		return output.Selector(value)
 	}
 	inner := value[1:end]
 	suffix := value[end+1:]
 	if suffix != "" && (!strings.HasPrefix(suffix, ":") || !portLike(suffix[1:])) {
-		return sanitizeOrdinarySelector(value, output)
+		return output.Selector(value)
 	}
-	if address, err := netip.ParseAddr(inner); err == nil {
-		return output.Value("ip", address.String()) + suffix
+	if kind, _ := sanitize.ClassifySelector(inner); kind == sanitize.KindIP || kind == sanitize.KindCIDR {
+		return output.Selector(inner) + suffix
 	}
-	if prefix, err := netip.ParsePrefix(inner); err == nil {
-		return output.Value("cidr", prefix.String()) + suffix
-	}
-	return sanitizeOrdinarySelector(value, output)
-}
-
-// sanitizeOrdinarySelector is the non-IP/CIDR selector switch
-// (tag:/group:/ipset:/svc:/posture:/autogroup:/login-by-@/hostname
-// fallback), reused by both the direct non-IP-shaped path and the
-// bracketed-fallback path. Prefixed selectors are tested before the login @
-// case because a SCIM-shaped group ("group:eng@example.com") contains both.
-func sanitizeOrdinarySelector(value string, output *sanitize.Sanitizer) string {
-	if value == "*" || strings.HasPrefix(value, "autogroup:") {
-		return value
-	}
-	if kind := prefixedSelectorKind(value); kind != "" {
-		if output.Level() == sanitize.Strict {
-			return output.Value(kind, value)
-		}
-		return value
-	}
-	if strings.Contains(value, "@") {
-		return output.Value("login", value)
-	}
-	return output.Value("hostname", value)
+	return output.Selector(value)
 }
 
 // sanitizeRule sanitizes the identity embedded in a LintFinding.Rule.
@@ -540,7 +480,7 @@ func scrubText(output *sanitize.Sanitizer, text string) string {
 		return text
 	}
 	for _, match := range emailShaped.FindAllString(text, -1) {
-		output.Value("login", match)
+		output.Value(sanitize.KindLogin, match)
 	}
 	return output.Text(text)
 }

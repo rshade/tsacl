@@ -157,6 +157,28 @@ to an unkeyed hash.
 `UnhandledFields` in reflection-guard tests to require a decision whenever an
 output struct grows.
 
+`sanitize.ClassifySelector` is the one classification of a policy selector. It
+returns the placeholder kind and the lowest level that masks the selector, or
+`Off` for never. `Sanitizer.Selector` applies it in one call, registering IP
+addresses and prefixes in canonical form. Bracketed addresses and `:port`
+suffixes are each tool's own grammar and are split off before classifying.
+Each kind is an exported `Kind…` constant, and a namespaced kind is spelled as
+its prefix:
+
+| Selector | Kind | Masked from |
+| --- | --- | --- |
+| `*` | `wildcard` | never |
+| `autogroup:…` | `autogroup` | never |
+| `tag:…`, `group:…`, `ipset:…`, `svc:…`, `posture:…` | the prefix | `strict` |
+| IP address | `ip` | `identity` |
+| CIDR prefix | `cidr` | `identity` |
+| other value containing `@` | `login` | `identity` |
+| anything else | `hostname` | `identity` |
+
+A prefix is tested before `@`, so `group:eng@example.com` is a group. The kind
+is part of the placeholder's HMAC input, so tools that register the same
+literal must use the same kind to get the same placeholder.
+
 The `sanitize/sanitizetest` subpackage holds the other test-facing half:
 `AssertNoIdentityLeaks` scans rendered output for a fixture's real values and
 reports every one it finds. It matches ASCII case-insensitively and as a plain

@@ -396,7 +396,7 @@ func TestSanitizeRuleSanitizesTheEmbeddedSelectorName(t *testing.T) {
 			name:       "autoApprovers svc selector with trailing index sanitizes selector and keeps index",
 			level:      sanitize.Strict,
 			rule:       "autoApprovers.services[svc:foo][0]",
-			want:       "autoApprovers.services[service-",
+			want:       "autoApprovers.services[svc-",
 			wantSuffix: "][0]",
 		},
 	} {
@@ -717,6 +717,8 @@ func TestSanitizeSelectorPrefixedNamesAreNotPortSplit(t *testing.T) {
 		{name: "numeric tag name", selector: "tag:8080", wantPrefix: "tag-"},
 		{name: "numeric group name", selector: "group:123", wantPrefix: "group-"},
 		{name: "numeric ipset name", selector: "ipset:53", wantPrefix: "ipset-"},
+		{name: "numeric service name", selector: "svc:443", wantPrefix: "svc-"},
+		{name: "numeric posture name", selector: "posture:9", wantPrefix: "posture-"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -738,6 +740,40 @@ func TestSanitizeSelectorPrefixedNamesAreNotPortSplit(t *testing.T) {
 				t.Errorf("sanitizeSelector(%q) = %q, leaked part of the numeric name", tc.selector, got)
 			}
 		})
+	}
+}
+
+// TestSanitizeSelectorAgreesWithTheSharedClassifier pins that tsacl adds only
+// bracket and port parsing: every selector without either sanitizes exactly as
+// the shared policycore classifier does, at every level.
+func TestSanitizeSelectorAgreesWithTheSharedClassifier(t *testing.T) {
+	t.Parallel()
+
+	selectors := []string{
+		"", "*", "autogroup:member", "tag:web", "group:eng", "group:eng@example.com",
+		"ipset:corp", "svc:web", "posture:latest", "100.64.0.1", "2001:DB8::1",
+		"10.0.0.0/8", "alice@example.com", "db",
+	}
+	for _, level := range []sanitize.Level{sanitize.Off, sanitize.Identity, sanitize.Strict} {
+		for _, selector := range selectors {
+			t.Run(string(level)+"/"+selector, func(t *testing.T) {
+				t.Parallel()
+				newOutput := func() *sanitize.Sanitizer {
+					output, err := sanitize.New(sanitize.Options{
+						Level: level, Tool: toolName, Tailnet: "example.ts.net",
+						KeyHex: strings.Repeat("ab", 32),
+					})
+					if err != nil {
+						t.Fatal(err)
+					}
+					return output
+				}
+				got := sanitizeSelector(selector, newOutput())
+				if want := newOutput().Selector(selector); got != want {
+					t.Errorf("sanitizeSelector(%q) at %s = %q, shared Selector = %q", selector, level, got, want)
+				}
+			})
+		}
 	}
 }
 
