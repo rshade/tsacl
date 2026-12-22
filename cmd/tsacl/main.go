@@ -1172,6 +1172,9 @@ func resolveGrantAdd(
 	if len(source) == 0 || len(destination) == 0 || len(ip) == 0 {
 		return tailscale.Grant{}, "", false, usagef("grant add requires at least one --src, --dst, and --ip")
 	}
+	if selectorErr := rejectMalformedExternalSelectors(source, destination); selectorErr != nil {
+		return tailscale.Grant{}, "", false, usageError{selectorErr}
+	}
 	grant := tailscale.Grant{
 		Source:      source,
 		Destination: destination,
@@ -1179,6 +1182,23 @@ func resolveGrantAdd(
 		SrcPosture:  srcPosture,
 	}
 	return grant, comment, overwriteComment, nil
+}
+
+// rejectMalformedExternalSelectors reports a parse error for a group:// or
+// tag:// value that is not <alias>/<name>. Selectors outside that prefix
+// stay opaque here; lint owns whether a parsed alias is declared.
+func rejectMalformedExternalSelectors(groups ...[]string) error {
+	for _, selectors := range groups {
+		for _, selector := range selectors {
+			if !policycore.LooksLikeExternalSelector(selector) {
+				continue
+			}
+			if _, err := policycore.ParseExternalSelector(selector); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func runGrantAdd(
