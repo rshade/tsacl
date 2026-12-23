@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0](https://github.com/rshade/tsacl/compare/v0.3.0...v0.4.0) (2026-12-23)
+
+
+### Features
+
+* **policycore:** accept autogroup:internet as an ipset member ([#117](https://github.com/rshade/tsacl/issues/117)) ([6566ff3](https://github.com/rshade/tsacl/commit/6566ff32859378dad9702319c1edfb17735602af)), refs [#96](https://github.com/rshade/tsacl/issues/96)
+* **policycore:** share one selector classifier in sanitize ([87a9f4a](https://github.com/rshade/tsacl/commit/87a9f4ac744b91ff735fc0dbeb46b4e6e90487f0))
+* **tsacl:** accept cross-tailnet selectors on grant add ([#122](https://github.com/rshade/tsacl/issues/122)) ([9d66c93](https://github.com/rshade/tsacl/commit/9d66c93daccddfa18d72b0f6a5e40dd527253acf)), refs [#24](https://github.com/rshade/tsacl/issues/24)
+* **tsacl:** strict sanitize spells svc: placeholders svc- ([87a9f4a](https://github.com/rshade/tsacl/commit/87a9f4ac744b91ff735fc0dbeb46b4e6e90487f0))
+
+
+### Bug Fixes
+
+* **deps:** update module tailscale.com to v1.106.8 ([#124](https://github.com/rshade/tsacl/issues/124)) ([f73654a](https://github.com/rshade/tsacl/commit/f73654a98f1fc5d2ce61e8382a294473a494774b))
+* **tsacl:** bound --dry-run reads by --max-policy-bytes ([#115](https://github.com/rshade/tsacl/issues/115)) ([92d512f](https://github.com/rshade/tsacl/commit/92d512fec49502fae82152abe194da02ce0978b0)), refs [#88](https://github.com/rshade/tsacl/issues/88)
+
 ## [0.3.0](https://github.com/rshade/tsacl/compare/v0.2.0...v0.3.0) (2026-12-17)
 
 
