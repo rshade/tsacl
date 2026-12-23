@@ -1,0 +1,14 @@
+{
+	// keep the grant comment
+	"grants": [{
+		"src": [
+			"group://partner/eng",
+		],
+		"dst": [
+			"tag://partner/device",
+		],
+		"ip": [
+			"tcp:443",
+		],
+	}],
+}
