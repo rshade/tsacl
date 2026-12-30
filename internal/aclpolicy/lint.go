@@ -49,6 +49,7 @@ const (
 	LintUnusedHost                      = "unused-host"
 	LintUnusedIPSet                     = "unused-ipset"
 	LintUnusedPosture                   = "unused-posture"
+	LintUnusedExternalTailnet           = "unused-external-tailnet"
 	LintPostureInvalid                  = "posture-invalid"
 	LintServiceInSource                 = "svc-in-source"
 	LintServiceInSSH                    = "svc-in-ssh"
@@ -294,6 +295,8 @@ func LintCatalog() []LintCheck {
 		{LintUnusedHost, LintInfo, "a host alias is defined but referenced by no rule"},
 		{LintUnusedIPSet, LintInfo, "an ipset is defined but referenced by no rule"},
 		{LintUnusedPosture, LintInfo, "a posture is defined but no srcPosture or defaultSrcPosture references it"},
+		{LintUnusedExternalTailnet, LintInfo,
+			"an externalTailnets alias is defined but no cross-tailnet selector names it"},
 		{
 			LintPostureInvalid,
 			LintError,
@@ -1546,7 +1549,46 @@ func lintUnusedDefinitions(
 			},
 		})
 	}
+	for _, alias := range slices.Sorted(maps.Keys(policy.ExternalTailnets)) {
+		if len(aliasReferences(policy, sshRules, sshTests, alias)) == 0 {
+			findings = append(findings, UnusedExternalTailnetFinding(alias))
+		}
+	}
 	return findings
+}
+
+// UnusedExternalTailnetFinding reports an externalTailnets alias no selector
+// names. Output sanitization calls it with a placeholder for the alias.
+func UnusedExternalTailnetFinding(alias string) LintFinding {
+	return LintFinding{
+		ID:          LintUnusedExternalTailnet,
+		Severity:    LintInfo,
+		Rule:        fmt.Sprintf("externalTailnets[%s]", alias),
+		Value:       alias,
+		Evidence:    fmt.Sprintf("external tailnet %s is defined but no rule references it", alias),
+		Remediation: "reference " + alias + ", or remove the definition",
+		Trace: []string{
+			fmt.Sprintf("external tailnet %s is defined in externalTailnets", alias),
+			"no group:// or tag:// selector names " + alias,
+		},
+	}
+}
+
+// aliasReferences asks the walk external-tailnet remove uses. evaluateLint
+// holds an ACL plus the SSH slices it already split out. Policy.SSH shadows
+// the embedded ACL.SSH field, so that walk has to see a Policy whose SSH and
+// sshTests are those slices.
+func aliasReferences(
+	policy *tailscale.ACL, sshRules []tailscale.ACLSSH, sshTests []SSHTest, alias string,
+) []string {
+	synthesized := Policy{ACL: *policy, SSHTests: sshTests}
+	if len(sshRules) > 0 {
+		synthesized.SSH = make([]SSHRule, len(sshRules))
+		for i := range sshRules {
+			synthesized.SSH[i].ACLSSH = sshRules[i]
+		}
+	}
+	return ExternalTailnetReferences(&synthesized, alias)
 }
 
 // lintPostureExpressions runs every expression in every postures entry through
