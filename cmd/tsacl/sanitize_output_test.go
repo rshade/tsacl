@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	tailscale "tailscale.com/client/tailscale/v2"
+
 	"github.com/rshade/tsacl/internal/aclpolicy"
 	"github.com/rshade/tsacl/internal/tailapi"
 	"github.com/rshade/tsacl/pkg/policycore/sanitize"
@@ -517,6 +519,105 @@ func TestSanitizeLintFindingsRuleSanitizesTheEmbeddedSelector(t *testing.T) {
 				i, (*findings)[i].Rule, rendered)
 		}
 	}
+}
+
+func TestSanitizeUnusedExternalTailnetMatchesListPlaceholder(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		level sanitize.Level
+		alias string
+	}{
+		{level: sanitize.Identity, alias: "partner"},
+		{level: sanitize.Identity, alias: "12345"},
+		{level: sanitize.Strict, alias: "partner"},
+		{level: sanitize.Strict, alias: "12345"},
+	} {
+		t.Run(string(tc.level)+"/"+tc.alias, func(t *testing.T) {
+			t.Parallel()
+			listed := sanitizeExternalTailnets(
+				&[]aclpolicy.ExternalTailnetEntry{{Alias: tc.alias}}, keyedSanitizer(t, tc.level),
+			)
+			want := (*listed)[0].Alias
+
+			finding := sanitizedUnusedAliasFinding(t, tc.alias, keyedSanitizer(t, tc.level))
+			if finding.Value != want || finding.Rule != "externalTailnets["+want+"]" {
+				t.Errorf("rule %q value %q, want alias placeholder %q", finding.Rule, finding.Value, want)
+			}
+			rendered, err := json.Marshal(finding)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bytes.Contains(rendered, []byte(tc.alias)) {
+				t.Errorf("finding leaked alias %q: %s", tc.alias, rendered)
+			}
+		})
+	}
+}
+
+func TestSanitizeUnusedExternalTailnetKeepsSameNamedHostDistinct(t *testing.T) {
+	t.Parallel()
+
+	policy := &aclpolicy.Policy{}
+	policy.Hosts = map[string]string{"partner": "10.0.0.1"}
+	hostOnly := sanitizedLintFindings(t, policy, keyedSanitizer(t, sanitize.Identity))
+	policy.ExternalTailnets = map[string]tailscale.ExternalTailnet{"partner": {ExternalID: "tn-123"}}
+	both := sanitizedLintFindings(t, policy, keyedSanitizer(t, sanitize.Identity))
+
+	if len(hostOnly) != 1 || len(both) != 2 {
+		t.Fatalf("host-only = %#v, both = %#v", hostOnly, both)
+	}
+	if both[1].Value != hostOnly[0].Value || both[1].Rule != hostOnly[0].Rule {
+		t.Errorf("host finding = %#v, want %#v", both[1], hostOnly[0])
+	}
+	if !strings.HasPrefix(both[0].Value, "alias-") {
+		t.Errorf("alias finding value = %q, want an alias- placeholder", both[0].Value)
+	}
+}
+
+func TestSanitizeUnusedExternalTailnetKeepsProseIntact(t *testing.T) {
+	t.Parallel()
+
+	finding := sanitizedUnusedAliasFinding(t, "external", keyedSanitizer(t, sanitize.Identity))
+	want := "external tailnet " + finding.Value + " is defined but no rule references it"
+	if finding.Evidence != want {
+		t.Errorf("evidence = %q, want %q", finding.Evidence, want)
+	}
+}
+
+func keyedSanitizer(t *testing.T, level sanitize.Level) *sanitize.Sanitizer {
+	t.Helper()
+	output, err := sanitize.New(sanitize.Options{
+		Level: level, Tool: toolName, Tailnet: "example.ts.net",
+		KeyHex: strings.Repeat("ab", 32),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return output
+}
+
+func sanitizedUnusedAliasFinding(t *testing.T, alias string, output *sanitize.Sanitizer) aclpolicy.LintFinding {
+	t.Helper()
+	policy := &aclpolicy.Policy{}
+	policy.ExternalTailnets = map[string]tailscale.ExternalTailnet{alias: {ExternalID: "tn-123"}}
+	findings := sanitizedLintFindings(t, policy, output)
+	if len(findings) != 1 {
+		t.Fatalf("findings = %#v, want one", findings)
+	}
+	return findings[0]
+}
+
+func sanitizedLintFindings(
+	t *testing.T, policy *aclpolicy.Policy, output *sanitize.Sanitizer,
+) []aclpolicy.LintFinding {
+	t.Helper()
+	report, err := aclpolicy.EvaluatePolicyLint(policy, aclpolicy.LintOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	registerFindingIdentities(&report.Findings, output)
+	return *sanitizeFindings(&report.Findings, output)
 }
 
 func TestSanitizeFindingsLeavesPositionalRuleLocatorsUnchanged(t *testing.T) {

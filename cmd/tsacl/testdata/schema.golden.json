@@ -367,6 +367,11 @@
       "severity": "info"
     },
     {
+      "description": "an externalTailnets alias is defined but no cross-tailnet selector names it",
+      "id": "unused-external-tailnet",
+      "severity": "info"
+    },
+    {
       "description": "a posture expression is unparseable or names an out-of-vocabulary value (unknown attributes warn)",
       "id": "posture-invalid",
       "severity": "error"

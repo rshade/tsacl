@@ -162,6 +162,9 @@ func registerFindingIdentities(values *[]aclpolicy.LintFinding, output *sanitize
 		return
 	}
 	for _, value := range *values {
+		if value.ID == aclpolicy.LintUnusedExternalTailnet {
+			continue
+		}
 		registerSelector(value.Value, output)
 		_ = sanitizeRule(value.Rule, output)
 		switch value.ID {
@@ -247,6 +250,13 @@ func sanitizeFindings(
 	}
 	result := make([]aclpolicy.LintFinding, len(*values))
 	for index, value := range *values {
+		// An alias is a bare name that may equal a host name or a word of the
+		// finding's own prose, so the finding is rebuilt around a kind-specific
+		// placeholder instead of being rewritten by the shared Text sweep.
+		if value.ID == aclpolicy.LintUnusedExternalTailnet {
+			result[index] = aclpolicy.UnusedExternalTailnetFinding(output.Pseudonym("alias", value.Value))
+			continue
+		}
 		result[index] = aclpolicy.LintFinding{
 			ID: value.ID, Severity: value.Severity, Rule: sanitizeRule(value.Rule, output),
 			Value:    sanitizeSelector(value.Value, output),

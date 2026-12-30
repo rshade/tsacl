@@ -936,6 +936,7 @@ reports these as findings, each with a stable id, severity, a locator (e.g.
 | `host-not-address` | error | a `hosts` value is neither an address nor a prefix |
 | `unused-tag`/`-group`/`-host`/`-ipset` | info | a definition is referenced by no rule, approver, or ipset member |
 | `unused-posture` | info | a posture is defined but no `srcPosture` or `defaultSrcPosture` references it |
+| `unused-external-tailnet` | info | an `externalTailnets` alias is defined but no `group://` or `tag://` selector names it |
 | `posture-invalid` | error | a posture expression is unparseable or names an out-of-vocabulary `ip:country` value (an unknown `node:`/`ip:` attribute only warns, since the known-attribute table can lag the server) |
 | `svc-in-source` | warn | a `svc:` service selector is used as a rule source; Tailscale services are destination-only |
 | `svc-in-ssh` | error | a `svc:` service selector is used as an SSH destination or recorder, where a node selector is required |
