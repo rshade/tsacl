@@ -17,30 +17,23 @@ Planning for this module lived in the `tailscale-utils` monorepo until the
 ## Immediate Focus
 
 Milestone: **2026-Q4 - Dry-run bound and policycore unblockers**. Four slots
-(`CONTEXT.md` sets `target_focus_depth: 4`), filled when the board was
-bootstrapped. Two items are `pkg/` changes that sibling repositories consume
-through a tagged release, so a release should follow them.
+(`CONTEXT.md` sets `target_focus_depth: 4`), three filled. The two `pkg/`
+changes that sibling repositories wait on (#95, #96) are merged and reach them
+with the v0.4.0 release.
 
-- [ ] #88 `--dry-run` reads the whole policy before `--max-policy-bytes`
-      applies, so an oversize file costs over 10x the memory of a real run.
-      Known lines in `cmd/tsacl/dryrun.go`. [S]
-      *Promoted by /roadmap sync on 2026-12-16 — a bug in the mode meant to be
-      safe, with a known root cause.*
 - [ ] #66 Confirm the `live-verify` environment has its tailnet secrets, then
       dispatch the `Live verify` workflow. Operator-only: it needs repository
       settings access. [S]
       *Promoted by /roadmap sync on 2026-12-16 — until it is done the live tier
       never runs.*
-- [ ] #96 Accept `autogroup:internet` as an ipset member in `policycore` and
-      `ipset add`. The control plane accepts it; `tsipam`'s `check-policy`
-      waits on the release. [M]
-      *Promoted by /roadmap sync on 2026-12-16 — unblocks rshade/tsipam#90.*
-- [ ] #95 One selector-kind classifier in `pkg/policycore/sanitize`, so `tsacl`
-      and the two `tailscale-utils` call sites stop disagreeing (`service-`
-      versus `svc-` placeholders). A machine-output change: name it in the
-      release notes. [M]
-      *Promoted by /roadmap sync on 2026-12-16 — unblocks
-      rshade/tailscale-utils#213.*
+- [ ] #27 `lint`: `unused-external-tailnet`, the analog of `unused-group`. [S]
+      *Promoted by /roadmap sync on 2026-12-29 — already started, and the last
+      of the epic's lint checks.*
+- [ ] #28 `check` reports cross-tailnet selectors as indeterminate (exit `10`).
+      The evaluation is tested in `internal/aclpolicy`; a command-level test of
+      the exit code is what remains. [S]
+      *Promoted by /roadmap sync on 2026-12-29 — small, and needs no live API
+      access.*
 
 ## Near-Term Vision
 
@@ -49,6 +42,9 @@ Milestone: **2027-Q1 - mise and aqua distribution**.
 - [ ] #80 Publish `tsacl` to the aqua and mise registries, so it installs as
       `tsacl = "<version>"` with checksum-verified downloads. A downstream
       repository is waiting to adopt it this way. [S]
+- [ ] #132 `--sanitize strict` still prints raw names in two cross-tailnet lint
+      findings and in refused `remove` commands. Sanitized output is meant to
+      be shared, so this is a leak. [S]
 
 ## Future Vision (Long-Term)
 
@@ -57,17 +53,11 @@ Milestone: **2027-Q2 - Node-sharing completion and lint spec**.
 ### Declarative node-sharing — the #17 epic
 
 `externalTailnets` parsing, authoring, and the two alias lints shipped in
-2026-Q4, and `policycore` resolves `group://` and `tag://` selectors. What
-remains is mostly verification, and two items wait on live API access to the
-feature.
+2026-Q4, `policycore` resolves `group://` and `tag://` selectors, and
+`grant add` accepts them. #27 and #28 are in Immediate Focus. Of the rest, #29
+and #30 wait on live API access to the feature.
 
 - [ ] #17 Declarative node-sharing support (epic). [L]
-- [ ] #24 `grant add` recognizes cross-tailnet `group://` and `tag://`
-      selectors. The `policycore` matcher half shipped with #21. [S]
-- [ ] #27 `lint`: `unused-external-tailnet`, the analog of `unused-group`. [S]
-- [ ] #28 `check` reports cross-tailnet selectors as indeterminate (exit `10`).
-      The evaluation is tested in `internal/aclpolicy`; a command-level test of
-      the exit code is what remains. [S]
 - [ ] #29 `validate` and `plan` carry `externalTailnets` intact. Needs a live
       response to confirm. [S]
 - [ ] #30 Document node-sharing in `--schema`, `--help`, and the README,
@@ -88,6 +78,10 @@ The extraction quarter: `tsacl` v0.1.0 (2026-11-07), v0.2.0 (2026-11-25,
 the ax-go runtime, `--dry-run`, and the upload approval gate), and v0.3.0
 (2026-12-17).
 
+- [x] #24 `tsacl`: `grant add` accepts cross-tailnet `group://` and `tag://` selectors. Closed 2026-12-23. [S]
+- [x] #95 `policycore`: share one selector-kind classifier in `sanitize`. Closed 2026-12-18. [M]
+- [x] #96 `policycore`: accept `autogroup:internet` as an ipset member. Closed 2026-12-18. [M]
+- [x] #88 `tsacl`: bound `--dry-run` reads by `--max-policy-bytes`. Closed 2026-12-17. [S]
 - [x] #36 `policycore`: adopt ax-go contract and config errors. Closed 2026-12-17. [L]
 - [x] #12 `tsacl`: table-drive the sanitizer's selector prefixes. Closed 2026-12-17. [S]
 - [x] #98 `tsacl`: authoring command for `defaultSrcPosture`. Closed 2026-12-17. [S]
